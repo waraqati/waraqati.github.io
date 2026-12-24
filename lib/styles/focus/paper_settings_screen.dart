@@ -199,7 +199,7 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: open ? AppColors.primary : AppColors.line),
+          side: BorderSide(color: open ? accentOf(context) : AppColors.line),
         ),
         child: Column(
           children: [
@@ -207,7 +207,7 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
               expanded: open,
               child: ListTile(
                 minTileHeight: 68,
-                leading: Icon(icon, color: AppColors.primary),
+                leading: Icon(icon, color: accentOf(context)),
                 title: Text(
                   title,
                   style: const TextStyle(
@@ -468,7 +468,7 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
   Widget _row(String title, String value, VoidCallback onTap) => ListTile(
     minTileHeight: 60,
     title: Text(title),
-    subtitle: Text(value, style: TextStyle(color: AppColors.primary)),
+    subtitle: Text(value, style: TextStyle(color: accentOf(context))),
     trailing: Icon(Icons.expand_more, color: AppColors.muted),
     onTap: () {
       FocusManager.instance.primaryFocus?.unfocus();

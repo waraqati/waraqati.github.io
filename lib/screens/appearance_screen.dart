@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../app/appearance.dart';
 import '../app/theme.dart';
+import '../models/subject.dart';
+import '../styles/focus/subject_look.dart';
 import '../widgets/centered_body.dart';
 
 /// مظهر التطبيق. كل اختيار يظهر على الشاشة فوراً ويُحفظ.
@@ -195,11 +197,11 @@ class _Swatches extends StatelessWidget {
   final ColorMood mood;
   final Accent accent;
 
-  static const List<Color> _samples = [
-    Color(0xFF5B3FD6),
-    Color(0xFFFFC02E),
-    Color(0xFFFF7A59),
-    Color(0xFFC9EA52),
+  static const List<Subject> _samples = [
+    Subject.physics,
+    Subject.math,
+    Subject.arabic,
+    Subject.english,
   ];
 
   @override
@@ -212,12 +214,12 @@ class _Swatches extends StatelessWidget {
       height: 44,
       child: Row(
         children: [
-          for (final color in _samples)
+          for (final subject in _samples)
             Expanded(
               child: Container(
                 margin: const EdgeInsetsDirectional.only(end: 5),
                 decoration: BoxDecoration(
-                  color: palette.tone(color, AppColors.deepInk).$1,
+                  color: SubjectLook.of(subject, palette: palette).color,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 alignment: Alignment.center,

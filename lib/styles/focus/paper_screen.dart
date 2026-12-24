@@ -8,6 +8,7 @@ import '../../models/exam_labels.dart';
 import '../../state/paper_editor.dart';
 import '../../state/papers_store.dart';
 import '../../widgets/centered_body.dart';
+import '../../widgets/palm_mark.dart';
 import 'branch_sheet.dart';
 import 'editor_bars.dart';
 import 'paper_settings_screen.dart';
@@ -34,6 +35,9 @@ class _PaperScreenState extends State<PaperScreen> {
   );
   late final AppLifecycleListener _lifecycle;
 
+  /// داخل لون المادة، لتأخذه النوافذ المنبثقة أيضاً.
+  final GlobalKey _inside = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -51,22 +55,32 @@ class _PaperScreenState extends State<PaperScreen> {
     super.dispose();
   }
 
+  /// يتبع لون المادة حتى لو تغيّرت من إعدادات الورقة.
+  Widget _themed(Widget child) => ListenableBuilder(
+    listenable: _editor,
+    builder: (_, _) =>
+        SubjectTheme(subject: _editor.paper.subject, child: child),
+  );
+
   void _openInfo() => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) =>
-          PaperSettingsScreen(editor: _editor, onPreview: _openPreview),
+      builder: (_) => _themed(
+        PaperSettingsScreen(editor: _editor, onPreview: _openPreview),
+      ),
     ),
   );
 
   void _openPreview() {
     FocusManager.instance.primaryFocus?.unfocus();
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => PreviewScreen(editor: _editor)),
+      MaterialPageRoute<void>(
+        builder: (_) => _themed(PreviewScreen(editor: _editor)),
+      ),
     );
   }
 
   Future<void> _editMarks() => showDialog<void>(
-    context: context,
+    context: _inside.currentContext!,
     builder: (dialog) {
       final id = _editor.question.id;
       return AlertDialog(
@@ -114,7 +128,10 @@ class _PaperScreenState extends State<PaperScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
+  Widget build(BuildContext context) =>
+      _themed(Builder(key: _inside, builder: _screen));
+
+  Widget _screen(BuildContext context) => ListenableBuilder(
     listenable: _editor,
     builder: (context, _) {
       final look = SubjectLook.of(_editor.paper.subject);
@@ -145,19 +162,27 @@ class _PaperScreenState extends State<PaperScreen> {
                     child: Column(
                       children: [
                         Expanded(
-                          child: ListView(
-                            key: PageStorageKey(question.id),
-                            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                            children: [
-                              CenteredBody(
-                                child: QuestionView(
-                                  key: ValueKey(question.id),
-                                  editor: _editor,
-                                  onMarks: _editMarks,
-                                  menu: _menu(),
-                                ),
+                          child: PalmBackdrop(
+                            strength: 0.05,
+                            child: ListView(
+                              key: PageStorageKey(question.id),
+                              padding: const EdgeInsets.fromLTRB(
+                                20,
+                                16,
+                                20,
+                                24,
                               ),
-                            ],
+                              children: [
+                                CenteredBody(
+                                  child: QuestionView(
+                                    key: ValueKey(question.id),
+                                    editor: _editor,
+                                    onMarks: _editMarks,
+                                    menu: _menu(),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                         EditorBar(editor: _editor),

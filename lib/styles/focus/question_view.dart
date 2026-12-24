@@ -147,7 +147,7 @@ class _BranchView extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
+                        color: accentOf(context),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -240,7 +240,7 @@ class _ItemView extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             width: 2,
-            color: active ? AppColors.primary : AppColors.tint,
+            color: active ? accentOf(context) : AppColors.tint,
           ),
         ),
         child: Directionality(
@@ -263,7 +263,7 @@ class _ItemView extends StatelessWidget {
                           fontSize: 17,
                           height: 1.6,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
+                          color: accentOf(context),
                         ),
                       ),
                     ),

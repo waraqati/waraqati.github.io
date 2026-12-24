@@ -17,6 +17,7 @@ import '../../state/paper_editor.dart';
 import '../../widgets/centered_body.dart';
 import '../../widgets/notify.dart';
 import 'paper_settings_screen.dart';
+import 'subject_look.dart';
 
 /// معاينة الورقة كما ستُطبع، مع الطباعة والمشاركة.
 class PreviewScreen extends StatefulWidget {
@@ -113,8 +114,16 @@ class _PreviewScreenState extends State<PreviewScreen> {
     final before = jsonEncode(_paper.toJson()..remove('updatedAt'));
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            PaperSettingsScreen(editor: widget.editor, open: PaperSection.font),
+        builder: (_) => ListenableBuilder(
+          listenable: widget.editor,
+          builder: (_, _) => SubjectTheme(
+            subject: widget.editor.paper.subject,
+            child: PaperSettingsScreen(
+              editor: widget.editor,
+              open: PaperSection.font,
+            ),
+          ),
+        ),
       ),
     );
     if (mounted && jsonEncode(_paper.toJson()..remove('updatedAt')) != before) {

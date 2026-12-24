@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/palm_mark.dart';
 import '../app/app_info.dart';
 import '../app/theme.dart';
 
@@ -14,21 +15,7 @@ class AboutScreen extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         children: [
           const SizedBox(height: 16),
-          Center(
-            child: Container(
-              width: 88,
-              height: 88,
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Icon(
-                Icons.description_outlined,
-                size: 44,
-                color: AppColors.onPrimary,
-              ),
-            ),
-          ),
+          const Center(child: PalmLogo()),
           const SizedBox(height: 16),
           const Text(
             AppInfo.name,

@@ -86,7 +86,7 @@ class PaperCard extends StatelessWidget {
                 height: 56,
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: look.color,
+                  color: look.soft,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: ExcludeSemantics(child: SubjectMark(look: look)),

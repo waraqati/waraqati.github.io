@@ -670,6 +670,8 @@ void main() {
           'bar': (Colors.white, p.bar),
           for (final s in Subject.values) ...{
             '$s': (SubjectLook.of(s).onColor, SubjectLook.of(s).color),
+            '$s soft': (SubjectLook.of(s).onSoft, SubjectLook.of(s).soft),
+            '$s accent': (SubjectLook.of(s).accent, p.tint),
             '$s button': (
               SubjectLook.of(s).onButton,
               SubjectLook.of(s).onColor,

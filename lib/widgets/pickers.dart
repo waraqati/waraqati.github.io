@@ -63,7 +63,7 @@ Future<T?> pickOne<T>(
                   ),
                   selected: value == current,
                   selectedTileColor: AppColors.tint,
-                  selectedColor: AppColors.primary,
+                  selectedColor: accentOf(context),
                   title: Text(label(value)),
                   trailing: value == current ? const Icon(Icons.check) : null,
                   onTap: () => Navigator.of(sheet).pop(value),
@@ -90,7 +90,7 @@ Future<String?> pickGrade(BuildContext context, String current) async {
     current: current,
     footer: (sheet) => ListTile(
       minTileHeight: 52,
-      leading: Icon(Icons.edit_outlined, color: AppColors.primary),
+      leading: Icon(Icons.edit_outlined, color: accentOf(context)),
       title: const Text('صف آخر…'),
       onTap: () => Navigator.of(sheet).pop(other),
     ),

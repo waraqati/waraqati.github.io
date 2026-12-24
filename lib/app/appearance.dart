@@ -17,7 +17,7 @@ enum ColorMood {
 enum Accent {
   green('أخضر', Color(0xFF1F6B57)),
   blue('أزرق', Color(0xFF1F5FA8)),
-  violet('بنفسجي', Color(0xFF5B3FD6)),
+  violet('بنفسجي', Color(0xFF5544A8)),
   maroon('عنابي', Color(0xFF8E2A4B));
 
   const Accent(this.label, this.color);

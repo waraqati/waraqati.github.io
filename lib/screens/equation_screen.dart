@@ -16,7 +16,11 @@ Future<String?> editEquation(
 }) => Navigator.of(context).push<String>(
   MaterialPageRoute<String>(
     fullscreenDialog: true,
-    builder: (_) => EquationScreen(subject: subject, source: source),
+    // بألوان الشاشة التي فتحتها.
+    builder: (_) => Theme(
+      data: Theme.of(context),
+      child: EquationScreen(subject: subject, source: source),
+    ),
   ),
 );
 
@@ -248,7 +252,7 @@ class _EquationScreenState extends State<EquationScreen> {
               label: Text(palettes[i].title),
               selected: i == tab,
               showCheckmark: false,
-              selectedColor: AppColors.primary,
+              selectedColor: accentOf(context),
               labelStyle: TextStyle(
                 fontFamily: 'Alexandria',
                 color: i == tab ? AppColors.onPrimary : AppColors.ink,

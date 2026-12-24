@@ -56,18 +56,19 @@ class AppPalette {
     );
   }
 
+  /// أخضر الشعار، ورماديات تميل إليه قليلاً.
   static const AppPalette vivid = AppPalette(
     dark: false,
     calm: false,
-    primary: Color(0xFF5B3FD6),
+    primary: Color(0xFF0F5A46),
     onPrimary: Colors.white,
     background: Colors.white,
     surface: Colors.white,
     ink: AppColors.deepInk,
-    muted: Color(0xFF5F5A73),
-    line: Color(0xFFE4E0EE),
-    tint: Color(0xFFF1EFF6),
-    bar: AppColors.deepInk,
+    muted: Color(0xFF55625C),
+    line: Color(0xFFDFE6E3),
+    tint: Color(0xFFF1F5F3),
+    bar: Color(0xFF0D3B2E),
     danger: Color(0xFFB3261E),
   );
 
@@ -88,22 +89,6 @@ class AppPalette {
   final Color bar;
   final Color danger;
 
-  /// لون مادة أو زر ملوّن وما يُكتب فوقه، كما يناسب هذا المظهر.
-  (Color, Color) tone(Color base, Color on) {
-    if (calm) {
-      return dark
-          ? (Color.lerp(surface, primary, 0.16)!, primary)
-          : (Color.lerp(Colors.white, primary, 0.12)!, primary);
-    }
-    if (!dark) return (base, on);
-    // لون الحاسوب الداكن يضيع في الخلفية الداكنة.
-    final seen = base == AppColors.deepInk ? const Color(0xFF8A86A6) : base;
-    return (
-      Color.lerp(background, seen, 0.36)!,
-      Color.lerp(Colors.white, seen, 0.12)!,
-    );
-  }
-
   @override
   bool operator ==(Object other) =>
       other is AppPalette &&
@@ -118,7 +103,10 @@ class AppPalette {
 /// ألوان المظهر الحالي. `WaraqatiApp` يبدّلها ثم يعيد بناء الشاشات كلها.
 abstract final class AppColors {
   /// ثابت في كل المظاهر، لما يُكتب فوق لون فاتح.
-  static const Color deepInk = Color(0xFF1C1830);
+  static const Color deepInk = Color(0xFF17211D);
+
+  /// شمس الشعار. للزينة فقط، فالكتابة به على الأبيض لا تُقرأ.
+  static const Color gold = Color(0xFFF3B335);
 
   static AppPalette palette = AppPalette.vivid;
 
@@ -143,11 +131,23 @@ abstract final class AppColors {
       palette.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
 }
 
-ThemeData buildAppTheme() {
+final Map<(AppPalette, Color), ThemeData> _themes = {};
+
+/// [accent] لون الأزرار والتحديد، ولون التطبيق إن لم يُذكر.
+ThemeData buildAppTheme({Color? accent}) {
+  if (_themes.length > 40) _themes.clear();
+  final color = accent ?? AppColors.primary;
+  return _themes[(AppColors.palette, color)] ??= _buildTheme(color);
+}
+
+/// لون الأزرار في هذا المكان: لون المادة داخل ورقتها، ولون التطبيق خارجها.
+Color accentOf(BuildContext context) => Theme.of(context).colorScheme.primary;
+
+ThemeData _buildTheme(Color accent) {
   final scheme = ColorScheme.fromSeed(
-    seedColor: AppColors.primary,
+    seedColor: accent,
     brightness: AppColors.palette.dark ? Brightness.dark : Brightness.light,
-    primary: AppColors.primary,
+    primary: accent,
     onPrimary: AppColors.onPrimary,
     surface: AppColors.surface,
     onSurface: AppColors.ink,
@@ -219,7 +219,7 @@ ThemeData buildAppTheme() {
       border: fieldBorder,
       enabledBorder: fieldBorder,
       focusedBorder: fieldBorder.copyWith(
-        borderSide: BorderSide(color: AppColors.primary, width: 2),
+        borderSide: BorderSide(color: accent, width: 2),
       ),
     ),
     snackBarTheme: SnackBarThemeData(

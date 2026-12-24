@@ -10,6 +10,7 @@ import '../../state/home_controller.dart';
 import '../../state/papers_store.dart';
 import '../../widgets/centered_body.dart';
 import '../../widgets/notify.dart';
+import '../../widgets/palm_mark.dart';
 import 'new_paper_screen.dart';
 import 'paper_card.dart';
 import 'search_screen.dart';
@@ -28,54 +29,56 @@ class FocusHome extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppColors.overlay,
       child: Scaffold(
-        body: SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-            children: [
-              CenteredBody(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'أي مادة اليوم؟',
-                            style: TextStyle(
-                              fontSize: 28,
-                              height: 1.5,
-                              fontWeight: FontWeight.w700,
+        body: PalmBackdrop(
+          child: SafeArea(
+            bottom: false,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+              children: [
+                CenteredBody(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'أي مادة اليوم؟',
+                              style: TextStyle(
+                                fontSize: 28,
+                                height: 1.5,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
-                        ),
-                        IconButton.filled(
-                          tooltip: 'الإعدادات',
-                          style: IconButton.styleFrom(
-                            fixedSize: const Size.square(48),
-                            backgroundColor: AppColors.tint,
-                            foregroundColor: AppColors.ink,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
+                          IconButton.filled(
+                            tooltip: 'الإعدادات',
+                            style: IconButton.styleFrom(
+                              fixedSize: const Size.square(48),
+                              backgroundColor: AppColors.tint,
+                              foregroundColor: AppColors.ink,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
                             ),
-                          ),
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const SettingsScreen(),
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const SettingsScreen(),
+                              ),
                             ),
+                            icon: const Icon(Icons.tune),
                           ),
-                          icon: const Icon(Icons.tune),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    const _SubjectGrid(),
-                    const SizedBox(height: 12),
-                    const _RecentPapers(),
-                  ],
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      const _SubjectGrid(),
+                      const SizedBox(height: 12),
+                      const _RecentPapers(),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         bottomNavigationBar: const _BottomActions(),

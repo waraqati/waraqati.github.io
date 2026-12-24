@@ -64,7 +64,9 @@ class _TypingBarState extends State<TypingBar> {
         margin: const EdgeInsets.fromLTRB(12, 6, 12, 8),
         constraints: const BoxConstraints(maxWidth: 520),
         decoration: BoxDecoration(
-          color: AppColors.bar,
+          color: AppColors.palette.dark
+              ? AppColors.bar
+              : Color.lerp(accentOf(context), Colors.black, 0.4),
           borderRadius: BorderRadius.circular(20),
         ),
         clipBehavior: Clip.antiAlias,

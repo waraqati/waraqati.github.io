@@ -37,7 +37,7 @@ class _SubjectTileState extends State<SubjectTile> {
       duration: const Duration(milliseconds: 120),
       curve: Curves.easeOut,
       child: Material(
-        color: look.color,
+        color: widget.large ? look.color : look.soft,
         borderRadius: BorderRadius.circular(28),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -58,7 +58,7 @@ class _SubjectTileState extends State<SubjectTile> {
       style: TextStyle(
         fontSize: size,
         fontWeight: size > 20 ? FontWeight.w700 : FontWeight.w600,
-        color: look.onColor,
+        color: widget.large ? look.onColor : look.onSoft,
       ),
     ),
   );
@@ -70,7 +70,7 @@ class _SubjectTileState extends State<SubjectTile> {
         bottom: -40,
         child: CustomPaint(
           size: Size.square(190),
-          painter: _AtomPainter(Color.lerp(look.color, look.onColor, 0.3)!),
+          painter: _AtomPainter(Color.lerp(look.color, look.onColor, 0.2)!),
         ),
       ),
       if (widget.note.isNotEmpty)

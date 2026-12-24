@@ -142,7 +142,7 @@ class _BranchTools extends StatelessWidget {
                   selected: t == type,
                   showCheckmark: false,
                   materialTapTargetSize: MaterialTapTargetSize.padded,
-                  selectedColor: AppColors.primary,
+                  selectedColor: accentOf(context),
                   labelStyle: TextStyle(
                     fontFamily: 'Alexandria',
                     color: t == type ? AppColors.onPrimary : AppColors.ink,
@@ -253,7 +253,7 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
     contentPadding: EdgeInsets.zero,
     minTileHeight: 48,
-    leading: Icon(icon, color: AppColors.primary),
+    leading: Icon(icon, color: accentOf(context)),
     title: Text(label),
     onTap: onTap,
   );

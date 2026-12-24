@@ -26,11 +26,7 @@ class QuestionTabs extends StatelessWidget {
         ? Color.lerp(look.color, Colors.black, 0.35)!
         : palette.calm
         ? Color.lerp(look.color, look.onColor, 0.1)!
-        : Color.lerp(
-            look.color,
-            look.color == AppColors.deepInk ? Colors.white : AppColors.deepInk,
-            0.16,
-          )!;
+        : Color.lerp(look.color, Colors.black, 0.22)!;
     return SizedBox(
       height: 56,
       child: ListView(
@@ -196,31 +192,26 @@ class _InsertBar extends StatelessWidget {
             children: [
               if (editor.paper.subject.usesMath)
                 _InsertButton(
-                  color: const Color(0xFF93CBFF),
                   icon: Icons.functions,
                   label: 'معادلة',
                   onTap: () => insertEquation(context, editor),
                 ),
               _InsertButton(
-                color: const Color(0xFFFFC02E),
                 icon: Icons.checklist_rtl,
                 label: 'اختيار',
                 onTap: () => add(BranchType.choice),
               ),
               _InsertButton(
-                color: const Color(0xFFC9EA52),
                 icon: Icons.rule,
                 label: 'صح وخطأ',
                 onTap: () => add(BranchType.trueFalse),
               ),
               _InsertButton(
-                color: const Color(0xFFF9B4DC),
                 icon: Icons.more_horiz,
                 label: 'فراغات',
                 onTap: () => add(BranchType.fillBlank),
               ),
               _InsertButton(
-                color: const Color(0xFFFF7A59),
                 icon: Icons.question_mark,
                 label: 'علّل',
                 onTap: () => add(BranchType.explain),
@@ -240,28 +231,22 @@ class _InsertBar extends StatelessWidget {
 
 class _InsertButton extends StatelessWidget {
   const _InsertButton({
-    this.color,
     required this.icon,
     required this.label,
     required this.onTap,
   });
 
-  /// null للزر المحايد.
-  final Color? color;
   final IconData icon;
   final String label;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final (fill, ink) = color == null
-        ? (AppColors.tint, AppColors.ink)
-        : AppColors.palette.tone(color!, AppColors.deepInk);
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 3),
         child: Material(
-          color: fill,
+          color: AppColors.tint,
           borderRadius: BorderRadius.circular(18),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -273,7 +258,7 @@ class _InsertButton extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(icon, size: 22, color: ink),
+                    Icon(icon, size: 22, color: accentOf(context)),
                     Flexible(
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
@@ -282,7 +267,7 @@ class _InsertButton extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: ink,
+                            color: AppColors.ink,
                           ),
                         ),
                       ),
