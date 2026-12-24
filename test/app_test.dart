@@ -83,11 +83,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('ابدأ الورقة'));
     await tester.pumpAndSettle();
+    expect(find.text('س3'), findsOneWidget);
+    expect(find.text('س4'), findsNothing);
     expect(find.text('محفوظ على الجهاز'), findsOneWidget);
+    await tester.tap(find.text('الفيزياء، امتحان شهري'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'فيزياء الشهر الأول');
-    await tester.pump();
-    expect(find.text('جارٍ الحفظ…'), findsOneWidget);
     // رجوع فوري قبل انتهاء مهلة الحفظ.
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.text('فيزياء الشهر الأول'), findsOneWidget);
@@ -135,7 +139,131 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('ابدأ الورقة'));
     await tester.pumpAndSettle();
+    for (final insert in ['اختيار', 'صح وخطأ', 'فراغات']) {
+      await tester.tap(find.text(insert));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.enterText(find.byType(TextField).last, 'نص طويل ' * 8);
+      await tester.tap(find.byTooltip('إنهاء الكتابة'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byTooltip('معلومات الورقة'));
+    await tester.pumpAndSettle();
     expect(find.text('معلومات الورقة'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('كتابة سؤال اختيار مع خيارات ثم فقرة ثم تراجع', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    await pumpApp(tester);
+    await tester.tap(find.text('الكيمياء'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ابدأ الورقة'));
+    await tester.pumpAndSettle();
+    // سؤال حر: بلا حقل عنوان.
+    expect(find.text('عنوان السؤال (اختياري)'), findsNothing);
+
+    await tester.tap(find.text('اختيار'));
+    await tester.pumpAndSettle();
+    expect(find.text('عنوان السؤال (اختياري)'), findsOneWidget);
+    expect(find.text('اختر الإجابة الصحيحة'), findsOneWidget);
+    expect(find.byTooltip('إنهاء الكتابة'), findsOneWidget);
+
+    Finder field(String hint) =>
+        find.ancestor(of: find.text(hint), matching: find.byType(TextField));
+    await tester.enterText(field('نص السؤال'), 'رمز الصوديوم');
+    await tester.enterText(field('الخيار 1'), 'Na');
+    await tester.enterText(field('الخيار 2'), 'K');
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('إنهاء الكتابة'), findsOneWidget);
+
+    await tester.tap(find.text('فقرة'));
+    await tester.pumpAndSettle();
+    expect(find.text('2'), findsOneWidget);
+    await tester.tap(find.byTooltip('تراجع'));
+    await tester.pumpAndSettle();
+    expect(find.text('2'), findsNothing);
+    expect(find.text('رمز الصوديوم'), findsOneWidget);
+    await tester.tap(find.byTooltip('تراجع'));
+    await tester.pumpAndSettle();
+    expect(find.text('K'), findsNothing);
+    expect(find.text('Na'), findsOneWidget);
+    await tester.tap(find.byTooltip('إعادة'));
+    await tester.pumpAndSettle();
+    expect(find.text('K'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+
+    final item = PapersStore(prefs)
+        .list(sort: PaperSort.newest)
+        .single
+        .questions
+        .first
+        .branches
+        .single
+        .items
+        .single;
+    expect(item.text, 'رمز الصوديوم');
+    expect(item.options.take(2), ['Na', 'K']);
+  });
+
+  testWidgets('زر الفراغ يضيف النقاط ويُبقي المؤشر', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('العربي'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ابدأ الورقة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('فراغات'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'عاصمة العراق');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('فراغ'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('عاصمة العراق ....'), findsOneWidget);
+    expect(find.byTooltip('إنهاء الكتابة'), findsOneWidget);
+  });
+
+  testWidgets('ورقة الإنكليزي من اليسار وبعناوين إنكليزية', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('الإنكليزي'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ابدأ الورقة'));
+    await tester.pumpAndSettle();
+    expect(find.text('Q1'), findsOneWidget);
+    await tester.tap(find.text('اختيار'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose the correct answer'), findsOneWidget);
+    expect(find.text('A)'), findsOneWidget);
+  });
+
+  testWidgets('درجة السؤال ولوحة الفرع', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('الفيزياء'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ابدأ الورقة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الدرجة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '٢٠',
+    );
+    await tester.tap(find.text('تم'));
+    await tester.pumpAndSettle();
+    expect(find.text('20 درجة'), findsOneWidget);
+
+    await tester.tap(find.text('نص حر'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مسألة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('زيادة أسطر الإجابة لكل فقرة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تم'));
+    await tester.pumpAndSettle();
+    expect(find.text('حل المسائل الآتية'), findsOneWidget);
+    expect(find.text('أسطر الإجابة: 1'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
   });
 }

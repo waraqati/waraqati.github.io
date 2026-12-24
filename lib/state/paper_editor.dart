@@ -1,0 +1,311 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/widgets.dart';
+
+import '../models/exam.dart';
+import 'papers_store.dart';
+
+enum SaveState { saved, saving, failed }
+
+/// الحقل الذي يكتب فيه المدرس الآن.
+class ActiveField {
+  const ActiveField(this.id, this.text);
+
+  final String id;
+  final TextEditingController text;
+}
+
+/// حالة ورقة مفتوحة: التعديل، والتراجع والإعادة، والحفظ التلقائي.
+///
+/// كل تغيير يمر عبر [edit]. التراجع يستبدل [paper] كاملة، لذلك تحتفظ
+/// الواجهة بالمعرّفات لا بالكائنات.
+class PaperEditor extends ChangeNotifier {
+  PaperEditor(this._store, this._paper) {
+    if (_paper.questions.isEmpty) _paper.questions.add(ExamQuestion());
+    _current = _snapshot();
+  }
+
+  static const Duration _saveDelay = Duration(milliseconds: 500);
+  static const Duration _typingPause = Duration(milliseconds: 1200);
+  static const int _historyLimit = 100;
+
+  final PapersStore _store;
+  ExamDraft _paper;
+  late String _current;
+  final List<(String, int)> _undo = [];
+  final List<(String, int)> _redo = [];
+  String? _lastField;
+  Timer? _pause;
+  Timer? _saveTimer;
+  bool _disposed = false;
+  int _index = 0;
+
+  SaveState saveState = SaveState.saved;
+  ActiveField? active;
+
+  /// الحقل الذي ينبغي أن يأخذ المؤشر عند ظهوره.
+  String? focusRequest;
+
+  ExamDraft get paper => _paper;
+  int get index => _index;
+  ExamQuestion get question => _paper.questions[_index];
+  bool get canUndo => _undo.isNotEmpty;
+  bool get canRedo => _redo.isNotEmpty;
+
+  double get totalMarks =>
+      _paper.questions.fold(0, (sum, q) => sum + (q.marks ?? 0));
+
+  Branch? branch(String id) {
+    for (final b in question.branches) {
+      if (b.id == id) return b;
+    }
+    return null;
+  }
+
+  /// الفرع والفقرة اللذان يملكان المعرّف [itemId] في السؤال الظاهر.
+  (Branch, int)? findItem(String? itemId) {
+    for (final b in question.branches) {
+      final i = b.items.indexWhere((q) => q.id == itemId);
+      if (i >= 0) return (b, i);
+    }
+    return null;
+  }
+
+  /// [field] يجمع الكتابة المتتابعة في الحقل نفسه بخطوة تراجع واحدة.
+  void edit(VoidCallback change, {String? field}) {
+    final indexBefore = _index;
+    change();
+    _index = _index.clamp(0, _paper.questions.length - 1);
+    final after = _snapshot();
+    if (after != _current) {
+      if (field == null || field != _lastField) {
+        _undo.add((_current, indexBefore));
+        if (_undo.length > _historyLimit) _undo.removeAt(0);
+      }
+      _redo.clear();
+      _current = after;
+      _lastField = field;
+      _pause?.cancel();
+      _pause = field == null ? null : Timer(_typingPause, _endTyping);
+      _scheduleSave();
+    }
+    notifyListeners();
+  }
+
+  void _endTyping() => _lastField = null;
+
+  void undo() => _travel(_undo, _redo);
+  void redo() => _travel(_redo, _undo);
+
+  void _travel(List<(String, int)> from, List<(String, int)> to) {
+    if (from.isEmpty) return;
+    final (json, index) = from.removeLast();
+    to.add((_current, _index));
+    final restored = jsonDecode(json) as Map<String, dynamic>;
+    restored['updatedAt'] = _paper.updatedAt.toIso8601String();
+    _paper = ExamDraft.fromJson(restored);
+    _current = json;
+    _index = index.clamp(0, _paper.questions.length - 1);
+    _lastField = null;
+    _scheduleSave();
+    notifyListeners();
+  }
+
+  String _snapshot() => jsonEncode(_paper.toJson()..remove('updatedAt'));
+
+  void show(int index) {
+    if (index == _index) return;
+    _index = index;
+    active = null;
+    _lastField = null;
+    notifyListeners();
+  }
+
+  void setActive(ActiveField field, {required bool focused}) {
+    if (focused) {
+      if (focusRequest == field.id) focusRequest = null;
+      active = field;
+    } else if (identical(active?.text, field.text)) {
+      // لا نكتفي بالمعرّف: خيارات الفقرة الواحدة تتشارك معرّفها.
+      active = null;
+    } else {
+      return;
+    }
+    notifyListeners();
+  }
+
+  // ---- الأسئلة ----
+
+  void addQuestion() {
+    edit(() {
+      final question = ExamQuestion();
+      _paper.questions.add(question);
+      _index = _paper.questions.length - 1;
+      focusRequest = question.branches.first.items.first.id;
+    });
+  }
+
+  void moveQuestion(int step) {
+    final target = _index + step;
+    if (target < 0 || target >= _paper.questions.length) return;
+    edit(() {
+      _paper.questions.insert(target, _paper.questions.removeAt(_index));
+      _index = target;
+    });
+  }
+
+  void duplicateQuestion() {
+    edit(() {
+      final source = question;
+      _paper.questions.insert(
+        _index + 1,
+        ExamQuestion(
+          title: source.title,
+          marks: source.marks,
+          branches: [for (final b in source.branches) _copyBranch(b)],
+        ),
+      );
+      _index++;
+    });
+  }
+
+  void deleteQuestion() {
+    edit(() {
+      _paper.questions.removeAt(_index);
+      if (_paper.questions.isEmpty) _paper.questions.add(ExamQuestion());
+      if (_index > 0) _index--;
+    });
+  }
+
+  Branch _copyBranch(Branch b) => Branch(
+    type: b.type,
+    prompt: b.prompt,
+    marks: b.marks,
+    optionCount: b.optionCount,
+    answerLines: b.answerLines,
+    givenWords: b.givenWords,
+    items: [
+      for (final q in b.items) Question(text: q.text, options: [...q.options]),
+    ],
+  );
+
+  // ---- الفروع ----
+
+  /// إن كان آخر فرع فارغاً يتحوّل نوعه، وإلا يُضاف فرع جديد.
+  void insertBranch(BranchType type) {
+    edit(() {
+      final last = question.branches.lastOrNull;
+      final Branch target;
+      if (last != null && last.isBlank) {
+        target = last..type = type;
+      } else {
+        target = Branch(type: type);
+        question.branches.add(target);
+      }
+      if (target.items.isEmpty) target.items.add(Question());
+      focusRequest = target.items.first.id;
+    });
+  }
+
+  void moveBranch(String id, int step) {
+    final list = question.branches;
+    final from = list.indexWhere((b) => b.id == id);
+    final target = from + step;
+    if (from < 0 || target < 0 || target >= list.length) return;
+    edit(() => list.insert(target, list.removeAt(from)));
+  }
+
+  void deleteBranch(String id) {
+    edit(() {
+      question.branches.removeWhere((b) => b.id == id);
+      if (question.branches.isEmpty) question.branches.add(Branch());
+    });
+  }
+
+  // ---- الفقرات ----
+
+  /// فقرة جديدة بعد [afterId]، أو في آخر الفرع.
+  void addItem(Branch target, {String? afterId}) {
+    edit(() {
+      final item = Question();
+      final after = target.items.indexWhere((q) => q.id == afterId);
+      target.items.insert(after < 0 ? target.items.length : after + 1, item);
+      focusRequest = item.id;
+    });
+  }
+
+  void moveItem(String id, int step) {
+    final found = findItem(id);
+    if (found == null) return;
+    final (b, from) = found;
+    final target = from + step;
+    if (target < 0 || target >= b.items.length) return;
+    edit(() => b.items.insert(target, b.items.removeAt(from)));
+  }
+
+  void deleteItem(String id) {
+    final found = findItem(id);
+    if (found == null) return;
+    final (b, i) = found;
+    if (b.items.length == 1 && question.branches.length > 1) {
+      deleteBranch(b.id);
+      return;
+    }
+    edit(() {
+      b.items.removeAt(i);
+      if (b.items.isEmpty) b.items.add(Question());
+    });
+  }
+
+  void setOption(Question item, int i, String value) {
+    edit(field: '${item.id}.$i', () {
+      while (item.options.length <= i) {
+        item.options.add('');
+      }
+      item.options[i] = value;
+    });
+  }
+
+  // ---- الحفظ ----
+
+  void _scheduleSave() {
+    saveState = SaveState.saving;
+    _saveTimer?.cancel();
+    _saveTimer = Timer(_saveDelay, _save);
+  }
+
+  /// يحفظ فوراً إن كان هناك تغيير ينتظر.
+  void flush() {
+    if (_saveTimer?.isActive ?? false) {
+      _saveTimer!.cancel();
+      _save();
+    }
+  }
+
+  void retrySave() {
+    _scheduleSave();
+    notifyListeners();
+  }
+
+  Future<void> _save() async {
+    final ok = await _store.save(_paper);
+    if (_disposed || (_saveTimer?.isActive ?? false)) return;
+    saveState = ok ? SaveState.saved : SaveState.failed;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _pause?.cancel();
+    if (_saveTimer?.isActive ?? false) {
+      _saveTimer!.cancel();
+      // بعد إزالة الشاشة، كي لا نحدّث الواجهة أثناء تفكيكها.
+      final store = _store;
+      final paper = _paper;
+      Future<void>.microtask(() => store.save(paper));
+    }
+    super.dispose();
+  }
+}

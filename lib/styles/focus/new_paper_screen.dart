@@ -127,68 +127,66 @@ class _NewPaperScreenState extends State<NewPaperScreen> {
       value: light ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: look.color,
-        body: SafeArea(
-          child: CustomScrollView(
-            slivers: [
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: CenteredBody(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Transform.translate(
-                          offset: const Offset(12, 0),
-                          child: BackButton(color: look.onColor),
-                        ),
-                        const SizedBox(height: 20),
-                        Wrap(
-                          spacing: 9,
-                          runSpacing: 4,
-                          children: [
-                            word('أريد'),
-                            choice(_kind.phrase, _pickKind),
-                            word('في'),
-                            choice(_subject.fullName, _pickSubject),
-                            word('للصف'),
-                            choice(_grade, _pickGrade),
-                            word(_kind.containing),
-                            choice(questionsCount(_questions), _pickQuestions),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
-                        Text(
-                          'اضغط أي كلمة تحتها خط لتغييرها.',
-                          style: TextStyle(fontSize: 15, color: look.onColor),
-                        ),
-                        const Spacer(),
-                        const SizedBox(height: 24),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size.fromHeight(60),
-                              backgroundColor: look.onColor,
-                              foregroundColor: light
-                                  ? look.color
-                                  : Colors.white,
-                              textStyle: const TextStyle(
-                                fontFamily: 'Alexandria',
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            onPressed: _start,
-                            child: const Text('ابدأ الورقة'),
-                          ),
-                        ),
-                      ],
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+            child: CenteredBody(
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(60),
+                    backgroundColor: look.onColor,
+                    foregroundColor: light ? look.color : Colors.white,
+                    textStyle: const TextStyle(
+                      fontFamily: 'Alexandria',
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
+                  onPressed: _start,
+                  child: const Text('ابدأ الورقة'),
                 ),
               ),
-            ],
+            ),
+          ),
+        ),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            child: CenteredBody(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Transform.translate(
+                      offset: const Offset(12, 0),
+                      child: BackButton(color: look.onColor),
+                    ),
+                    const SizedBox(height: 20),
+                    Wrap(
+                      spacing: 9,
+                      runSpacing: 4,
+                      children: [
+                        word('أريد'),
+                        choice(_kind.phrase, _pickKind),
+                        word('في'),
+                        choice(_subject.fullName, _pickSubject),
+                        word('للصف'),
+                        choice(_grade, _pickGrade),
+                        word(_kind.containing),
+                        choice(questionsCount(_questions), _pickQuestions),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      'اضغط أي كلمة تحتها خط لتغييرها.',
+                      style: TextStyle(fontSize: 15, color: look.onColor),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),

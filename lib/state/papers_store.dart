@@ -138,6 +138,20 @@ class PapersStore extends ChangeNotifier {
     return true;
   }
 
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  // قد ينتهي حفظ متأخر بعد إغلاق التطبيق.
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
   Future<bool> _write(String key, String value) async {
     try {
       return await _prefs.setString(key, value);

@@ -68,6 +68,9 @@ class Branch {
     this.type = BranchType.free,
     this.prompt = '',
     this.marks,
+    this.optionCount = 3,
+    this.answerLines = 0,
+    this.givenWords = '',
     List<Question>? items,
   }) : id = id ?? newId(),
        items = items ?? [Question()];
@@ -77,8 +80,20 @@ class Branch {
     type: _enum(BranchType.values, json['type'], BranchType.free),
     prompt: _text(json['prompt']),
     marks: _number(json['marks']),
+    optionCount: (_number(json['optionCount'])?.round() ?? 3).clamp(
+      2,
+      maxOptions,
+    ),
+    answerLines: (_number(json['answerLines'])?.round() ?? 0).clamp(
+      0,
+      maxAnswerLines,
+    ),
+    givenWords: _text(json['givenWords']),
     items: _maps(json['items']).map(Question.fromJson).toList(),
   );
+
+  static const int maxOptions = 6;
+  static const int maxAnswerLines = 20;
 
   final String id;
   BranchType type;
@@ -86,13 +101,33 @@ class Branch {
   /// صيغة الفرع، مثل «علّل اثنين مما يأتي».
   String prompt;
   double? marks;
+
+  /// عدد الخيارات الظاهرة لكل فقرة. تقليله يخفي الزائد ولا يحذفه.
+  int optionCount;
+
+  /// أسطر منقطة بعد كل فقرة للإجابة.
+  int answerLines;
+
+  /// كلمات معطاة تظهر مع «أكمل الفراغ».
+  String givenWords;
   List<Question> items;
+
+  bool get isBlank =>
+      prompt.trim().isEmpty &&
+      givenWords.trim().isEmpty &&
+      items.every(
+        (q) =>
+            q.text.trim().isEmpty && q.options.every((o) => o.trim().isEmpty),
+      );
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'type': type.name,
     'prompt': prompt,
     'marks': ?marks,
+    'optionCount': optionCount,
+    'answerLines': answerLines,
+    'givenWords': givenWords,
     'items': [for (final item in items) item.toJson()],
   };
 }
@@ -118,6 +153,9 @@ class ExamQuestion {
   String title;
   double? marks;
   List<Branch> branches;
+
+  /// السؤال الحر بلا عنوان: نصه الأول هو العنوان.
+  bool get isFree => branches.every((b) => b.type == BranchType.free);
 
   Map<String, dynamic> toJson() => {
     'id': id,

@@ -1,0 +1,70 @@
+import 'exam.dart';
+import 'subject.dart';
+
+/// تسميات الورقة بحسب لغتها. ورقة الإنكليزي من اليسار وبعناوين إنكليزية.
+class ExamLabels {
+  const ExamLabels({required this.english});
+
+  factory ExamLabels.of(ExamDraft paper) =>
+      ExamLabels(english: paper.subject == Subject.english);
+
+  final bool english;
+
+  static const _arabicLetters = 'أبجدهوزحطي';
+  static const _latinLetters = 'ABCDEFGHIJ';
+
+  String question(int index) => english ? 'Q${index + 1}' : 'س${index + 1}';
+
+  String letter(int index) {
+    final letters = english ? _latinLetters : _arabicLetters;
+    return index < letters.length ? letters[index] : '${index + 1}';
+  }
+
+  /// الصيغة التي تظهر إن لم يكتب المدرس صيغة للفرع.
+  String defaultPrompt(BranchType type) => switch (type) {
+    BranchType.free => '',
+    BranchType.choice =>
+      english ? 'Choose the correct answer' : 'اختر الإجابة الصحيحة',
+    BranchType.trueFalse =>
+      english
+          ? 'Write (True) or (False)'
+          : 'ضع كلمة (صح) أو (خطأ) أمام كل عبارة',
+    BranchType.fillBlank =>
+      english ? 'Fill in the blanks' : 'أكمل الفراغات الآتية',
+    BranchType.explain => english ? 'Give reasons' : 'علّل ما يأتي',
+    BranchType.problem => english ? 'Solve the following' : 'حل المسائل الآتية',
+    BranchType.poem => english ? 'Read the poem' : 'اقرأ الأبيات الآتية',
+    BranchType.passage => english ? 'Read the passage' : 'اقرأ النص الآتي',
+    BranchType.verse => english ? 'Read the text' : 'اقرأ النص الكريم',
+    BranchType.matching => english ? 'Match the columns' : 'صل بين العمودين',
+  };
+}
+
+String formatNumber(double value) => value == value.roundToDouble()
+    ? value.toInt().toString()
+    : value.toString();
+
+String marksCount(double value) => switch (value) {
+  1 => 'درجة واحدة',
+  2 => 'درجتان',
+  >= 3 && <= 10 => '${formatNumber(value)} درجات',
+  _ => '${formatNumber(value)} درجة',
+};
+
+/// يقبل الأرقام العربية والفاصلة العشرية. يعيد null إن لم يكن رقماً موجباً.
+double? parseNumber(String input) {
+  final latin = StringBuffer();
+  for (final rune in input.trim().runes) {
+    if (rune >= 0x0660 && rune <= 0x0669) {
+      latin.writeCharCode(rune - 0x0660 + 0x30);
+    } else if (rune == 0x066B || rune == 0x060C || rune == 0x2C) {
+      latin.write('.');
+    } else {
+      latin.writeCharCode(rune);
+    }
+  }
+  final value = double.tryParse(latin.toString());
+  return value == null || !value.isFinite || value <= 0 || value > 1000
+      ? null
+      : (value * 100).roundToDouble() / 100;
+}
