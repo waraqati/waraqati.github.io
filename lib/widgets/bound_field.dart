@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'rich_controller.dart';
+
 /// حقل نص يتبع قيمة خارجية، فيتغيّر نصه عند التراجع والإعادة.
 class BoundField extends StatefulWidget {
   const BoundField({
@@ -12,6 +14,7 @@ class BoundField extends StatefulWidget {
     this.style,
     this.textDirection,
     this.multiline = false,
+    this.rich = false,
     this.keyboardType,
   });
 
@@ -23,6 +26,9 @@ class BoundField extends StatefulWidget {
   final TextStyle? style;
   final TextDirection? textDirection;
   final bool multiline;
+
+  /// يعرض الغامق والحجم واللون أثناء الكتابة.
+  final bool rich;
   final TextInputType? keyboardType;
 
   @override
@@ -30,9 +36,9 @@ class BoundField extends StatefulWidget {
 }
 
 class _BoundFieldState extends State<BoundField> {
-  late final TextEditingController _text = TextEditingController(
-    text: widget.value,
-  );
+  late final TextEditingController _text = widget.rich
+      ? RichController(text: widget.value)
+      : TextEditingController(text: widget.value);
   final FocusNode _focus = FocusNode();
 
   @override

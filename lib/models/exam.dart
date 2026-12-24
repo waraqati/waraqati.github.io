@@ -179,7 +179,7 @@ class ExamDraft {
     this.teacher = '',
     this.duration = '',
     this.onePage = true,
-    this.fontSize = 14,
+    this.fontSize = defaultFontSize,
     required this.createdAt,
     required this.updatedAt,
     List<ExamQuestion>? questions,
@@ -203,7 +203,7 @@ class ExamDraft {
       teacher: _text(json['teacher']),
       duration: _text(json['duration']),
       onePage: json['onePage'] != false,
-      fontSize: (_number(json['fontSize']) ?? 14).clamp(
+      fontSize: (_number(json['fontSize']) ?? defaultFontSize).clamp(
         minFontSize,
         maxFontSize,
       ),
@@ -218,6 +218,7 @@ class ExamDraft {
   /// أصغر خط يصل إليه التصغير التلقائي. يصير خياراً في الإعدادات لاحقاً.
   static const double minFontSize = 11;
   static const double maxFontSize = 24;
+  static const double defaultFontSize = 14;
 
   final String id;
   String title;

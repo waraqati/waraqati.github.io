@@ -4,16 +4,20 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 
 import '../models/exam.dart';
+import '../models/rich_text.dart';
 import 'papers_store.dart';
 
 enum SaveState { saved, saving, failed }
 
 /// الحقل الذي يكتب فيه المدرس الآن.
 class ActiveField {
-  const ActiveField(this.id, this.text);
+  const ActiveField(this.id, this.text, this.commit);
 
   final String id;
   final TextEditingController text;
+
+  /// يحفظ نص الحقل في الورقة بعد تعديل لم يأتِ من الكيبورد.
+  final ValueChanged<String> commit;
 }
 
 /// حالة ورقة مفتوحة: التعديل، والتراجع والإعادة، والحفظ التلقائي.
@@ -94,6 +98,39 @@ class PaperEditor extends ChangeNotifier {
   }
 
   void _endTyping() => _lastField = null;
+
+  /// يغيّر نص الحقل النشط بخطوة تراجع مستقلة عن الكتابة.
+  void replaceActive(TextEditingValue value) {
+    final field = active;
+    if (field == null) return;
+    final changed = value.text != field.text.text;
+    field.text.value = value;
+    if (!changed) return;
+    _endTyping();
+    field.commit(value.text);
+    _endTyping();
+  }
+
+  /// ينسّق التحديد، أو نص الحقل كله إن لم يوجد تحديد.
+  void formatActive(RichStyle Function(RichStyle) change) {
+    final value = active?.text.value;
+    if (value == null) return;
+    final result = restyle(
+      value.text,
+      value.selection.start,
+      value.selection.end,
+      change,
+    );
+    replaceActive(
+      TextEditingValue(
+        text: result.text,
+        selection: TextSelection(
+          baseOffset: result.start.clamp(0, result.text.length),
+          extentOffset: result.end.clamp(0, result.text.length),
+        ),
+      ),
+    );
+  }
 
   void undo() => _travel(_undo, _redo);
   void redo() => _travel(_redo, _undo);

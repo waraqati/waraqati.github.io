@@ -40,11 +40,19 @@ class QuestionView extends StatelessWidget {
                         key: ValueKey('${question.id}.title'),
                         value: question.title,
                         multiline: true,
+                        rich: true,
                         textDirection: labels.english
                             ? TextDirection.ltr
                             : null,
                         onFocus: (text, focused) => editor.setActive(
-                          ActiveField('${question.id}.title', text),
+                          ActiveField(
+                            '${question.id}.title',
+                            text,
+                            (v) => editor.edit(
+                              field: '${question.id}.title',
+                              () => question.title = v,
+                            ),
+                          ),
                           focused: focused,
                         ),
                         onChanged: (v) => editor.edit(
@@ -260,9 +268,15 @@ class _ItemView extends StatelessWidget {
                     child: BoundField(
                       value: item.text,
                       multiline: true,
+                      rich: true,
                       requestFocus: editor.focusRequest == item.id,
                       onFocus: (text, focused) => editor.setActive(
-                        ActiveField(item.id, text),
+                        ActiveField(
+                          item.id,
+                          text,
+                          (v) =>
+                              editor.edit(field: item.id, () => item.text = v),
+                        ),
                         focused: focused,
                       ),
                       onChanged: (v) =>
@@ -358,9 +372,16 @@ class _OptionView extends StatelessWidget {
           child: BoundField(
             value: index < item.options.length ? item.options[index] : '',
             multiline: true,
+            rich: true,
             // المؤشر داخل خيار يُبقي أدوات الفقرة نفسها ظاهرة.
-            onFocus: (text, focused) =>
-                editor.setActive(ActiveField(item.id, text), focused: focused),
+            onFocus: (text, focused) => editor.setActive(
+              ActiveField(
+                item.id,
+                text,
+                (v) => editor.setOption(item, index, v),
+              ),
+              focused: focused,
+            ),
             onChanged: (v) => editor.setOption(item, index, v),
             style: const TextStyle(
               fontSize: 16,

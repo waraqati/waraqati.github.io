@@ -1,0 +1,481 @@
+import 'package:flutter/scheduler.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme.dart';
+import '../../models/exam.dart';
+import '../../models/exam_labels.dart';
+import '../../models/rich_text.dart';
+import '../../state/paper_editor.dart';
+
+enum _Panel { none, format, more }
+
+/// أدوات الكتابة فوق الكيبورد. اللوحة الثانية تفتح داخل الشريط نفسه، لأن أي
+/// نافذة منبثقة تُفقد الحقل مؤشره وتحديده.
+class TypingBar extends StatefulWidget {
+  const TypingBar({super.key, required this.editor});
+
+  final PaperEditor editor;
+
+  @override
+  State<TypingBar> createState() => _TypingBarState();
+}
+
+class _TypingBarState extends State<TypingBar> {
+  static const List<double> _sizes = [
+    8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, //
+  ];
+
+  /// ألوان داكنة تبقى مقروءة عند الطباعة.
+  static const List<(int?, String)> _colors = [
+    (null, 'أسود'),
+    (0xC62828, 'أحمر'),
+    (0x1565C0, 'أزرق'),
+    (0x2E7D32, 'أخضر'),
+    (0xC2410C, 'برتقالي'),
+    (0x6A1B9A, 'بنفسجي'),
+    (0x5F6368, 'رمادي'),
+  ];
+
+  _Panel _panel = _Panel.none;
+
+  PaperEditor get _editor => widget.editor;
+
+  void _toggle(_Panel panel) =>
+      setState(() => _panel = _panel == panel ? _Panel.none : panel);
+
+  @override
+  Widget build(BuildContext context) => _Follow(
+    // يتبع تغيّر التحديد لتظهر حالة الغامق والحجم.
+    listenable: _editor.active!.text,
+    builder: (context) {
+      final field = _editor.active;
+      if (field == null) return const SizedBox.shrink();
+      final value = field.text.value;
+      final styles = selectedStyles(
+        value.text,
+        value.selection.start,
+        value.selection.end,
+      ).toList();
+      return Container(
+        margin: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+        constraints: const BoxConstraints(maxWidth: 520),
+        decoration: BoxDecoration(
+          color: AppColors.ink,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedSize(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 180),
+                curve: Curves.easeOut,
+                alignment: Alignment.bottomCenter,
+                child: switch (_panel) {
+                  _Panel.none => const SizedBox(width: double.infinity),
+                  _Panel.format => _formatPanel(styles),
+                  _Panel.more => _morePanel(),
+                },
+              ),
+              _tools(styles),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget _tools(List<RichStyle> styles) {
+    final found = _editor.findItem(_editor.active?.id);
+    final bold = styles.isNotEmpty && styles.every((s) => s.bold);
+    final under = styles.isNotEmpty && styles.every((s) => s.underline);
+    final any = styles.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.all(4),
+      child: Row(
+        children: [
+          if (found case (final branch, final i))
+            _Tool(
+              tip: 'فقرة جديدة',
+              onTap: () => _editor.addItem(branch, afterId: branch.items[i].id),
+              child: const Icon(Icons.add),
+            ),
+          if (found != null && found.$1.type == BranchType.fillBlank)
+            _Tool(
+              tip: 'إضافة فراغ',
+              onTap: _insertBlank,
+              child: const _ToolText('فراغ', size: 14),
+            ),
+          _Tool(
+            tip: 'الحجم واللون',
+            selected: _panel == _Panel.format,
+            onTap: () => _toggle(_Panel.format),
+            child: const _ToolText('Aa'),
+          ),
+          _Tool(
+            tip: 'غامق',
+            selected: bold,
+            onTap: any
+                ? () => _editor.formatActive((s) => s.withBold(!bold))
+                : null,
+            child: const _ToolText('B', weight: FontWeight.w700),
+          ),
+          _Tool(
+            tip: 'خط تحته',
+            selected: under,
+            onTap: any
+                ? () => _editor.formatActive((s) => s.withUnderline(!under))
+                : null,
+            child: const _ToolText('U', underline: true),
+          ),
+          if (found != null)
+            _Tool(
+              tip: 'أدوات الفقرة',
+              selected: _panel == _Panel.more,
+              onTap: () => _toggle(_Panel.more),
+              child: const Icon(Icons.more_horiz),
+            ),
+          _Tool(
+            tip: 'إنهاء الكتابة',
+            onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+            child: const Icon(Icons.keyboard_hide_outlined),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _formatPanel(List<RichStyle> styles) {
+    final any = styles.isNotEmpty;
+    final paper = _editor.paper.fontSize;
+    final first = styles.firstOrNull;
+    final sameSize = styles.every((s) => s.size == first?.size);
+    final sameColor = styles.every((s) => s.color == first?.color);
+    final size = first?.size ?? paper;
+
+    final sizes = {..._sizes, paper}.toList()..sort();
+
+    void setSize(double value) => _editor.formatActive(
+      // حجم الورقة نفسه يعني «بلا حجم خاص»، فيتبع الورقة إن تغيّرت.
+      (s) => s.withSize(value == paper ? null : value),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 12, 10, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            any
+                ? (_hasSelection ? 'النص المحدد' : 'نص الحقل كله')
+                : 'اكتب نصاً أولاً ثم نسّقه',
+            style: const TextStyle(fontSize: 13, color: Color(0xFFC9C5D8)),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              _Tool(
+                tip: 'تصغير النص',
+                flexible: false,
+                onTap: any && size > minTextSize
+                    ? () => setSize(size - 1)
+                    : null,
+                child: const Icon(Icons.remove),
+              ),
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: _SizeStrip(
+                    // يبدأ عند الحجم الحالي لا عند 8.
+                    first: sizes.indexWhere((v) => v >= size) - 1,
+                    children: [
+                      for (final value in sizes)
+                        _Tool(
+                          tip: 'حجم ${formatNumber(value)}',
+                          flexible: false,
+                          selected: any && sameSize && size == value,
+                          onTap: any ? () => setSize(value) : null,
+                          child: _ToolText(formatNumber(value), size: 16),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              _Tool(
+                tip: 'تكبير النص',
+                flexible: false,
+                onTap: any && size < maxTextSize
+                    ? () => setSize(size + 1)
+                    : null,
+                child: const Icon(Icons.add),
+              ),
+            ],
+          ),
+          SizedBox(
+            height: 52,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final (color, name) in _colors)
+                  _Tool(
+                    tip: name,
+                    flexible: false,
+                    selected: any && sameColor && first?.color == color,
+                    onTap: any
+                        ? () => _editor.formatActive((s) => s.withColor(color))
+                        : null,
+                    child: Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Color(0xFF000000 | (color ?? 0)),
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _morePanel() {
+    final found = _editor.findItem(_editor.active?.id);
+    if (found == null) return const SizedBox(width: double.infinity);
+    final (branch, i) = found;
+    final id = branch.items[i].id;
+    Widget action(IconData icon, String label, VoidCallback? onTap) => Expanded(
+      child: TextButton(
+        style: TextButton.styleFrom(
+          foregroundColor: Colors.white,
+          disabledForegroundColor: Colors.white38,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        ),
+        onPressed: onTap,
+        child: Column(
+          children: [
+            Icon(icon),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 13),
+            ),
+          ],
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
+      child: Row(
+        children: [
+          action(
+            Icons.arrow_upward,
+            'نقل لأعلى',
+            i > 0 ? () => _editor.moveItem(id, -1) : null,
+          ),
+          action(
+            Icons.arrow_downward,
+            'نقل لأسفل',
+            i < branch.items.length - 1 ? () => _editor.moveItem(id, 1) : null,
+          ),
+          action(
+            Icons.delete_outline,
+            'حذف الفقرة',
+            () => _editor.deleteItem(id),
+          ),
+        ],
+      ),
+    );
+  }
+
+  bool get _hasSelection {
+    final selection = _editor.active!.text.selection;
+    return selection.isValid && !selection.isCollapsed;
+  }
+
+  /// يدرج نقاط الفراغ مكان المؤشر.
+  void _insertBlank() {
+    final value = _editor.active!.text.value;
+    const dots = ' .............. ';
+    final at = value.selection.isValid
+        ? value.selection
+        : TextSelection.collapsed(offset: value.text.length);
+    _editor.replaceActive(
+      TextEditingValue(
+        text: value.text.replaceRange(at.start, at.end, dots),
+        selection: TextSelection.collapsed(offset: at.start + dots.length),
+      ),
+    );
+  }
+}
+
+/// يعيد البناء عند تغيّر النص أو التحديد. التراجع يغيّر النص أثناء بناء
+/// الشاشة، فيُؤجَّل التحديث إلى ما بعد الإطار.
+class _Follow extends StatefulWidget {
+  const _Follow({required this.listenable, required this.builder});
+
+  final Listenable listenable;
+  final WidgetBuilder builder;
+
+  @override
+  State<_Follow> createState() => _FollowState();
+}
+
+class _FollowState extends State<_Follow> {
+  @override
+  void initState() {
+    super.initState();
+    widget.listenable.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(_Follow old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.listenable, widget.listenable)) {
+      old.listenable.removeListener(_changed);
+      widget.listenable.addListener(_changed);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.listenable.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    final scheduler = SchedulerBinding.instance;
+    if (scheduler.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      scheduler.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context);
+}
+
+class _SizeStrip extends StatefulWidget {
+  const _SizeStrip({required this.first, required this.children});
+
+  final int first;
+  final List<Widget> children;
+
+  @override
+  State<_SizeStrip> createState() => _SizeStripState();
+}
+
+class _SizeStripState extends State<_SizeStrip> {
+  late final ScrollController _scroll = ScrollController(
+    initialScrollOffset: widget.first > 0 ? widget.first * 48.0 : 0,
+  );
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    controller: _scroll,
+    scrollDirection: Axis.horizontal,
+    child: Row(children: widget.children),
+  );
+}
+
+class _ToolText extends StatelessWidget {
+  const _ToolText(
+    this.text, {
+    this.size = 18,
+    this.weight = FontWeight.w600,
+    this.underline = false,
+  });
+
+  final String text;
+  final double size;
+  final FontWeight weight;
+  final bool underline;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(
+      text,
+      style: TextStyle(
+        fontSize: size,
+        fontWeight: weight,
+        decoration: underline ? TextDecoration.underline : null,
+      ),
+    ),
+  );
+}
+
+class _Tool extends StatelessWidget {
+  const _Tool({
+    required this.tip,
+    required this.onTap,
+    required this.child,
+    this.selected = false,
+    this.flexible = true,
+  });
+
+  final String tip;
+  final VoidCallback? onTap;
+  final Widget child;
+  final bool selected;
+
+  /// يتقاسم عرض الشريط مع إخوته، أو يأخذ 48 ثابتة داخل قائمة أفقية.
+  final bool flexible;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = onTap == null
+        ? Colors.white38
+        : selected
+        ? AppColors.ink
+        : Colors.white;
+    final button = Tooltip(
+      message: tip,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        enabled: onTap != null,
+        child: Material(
+          color: selected ? Colors.white : Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            canRequestFocus: false,
+            onTap: onTap,
+            child: SizedBox(
+              height: 48,
+              width: flexible ? null : 48,
+              child: Center(
+                child: IconTheme.merge(
+                  data: IconThemeData(color: color),
+                  child: DefaultTextStyle.merge(
+                    style: TextStyle(color: color),
+                    child: child,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return flexible ? Expanded(child: button) : button;
+  }
+}

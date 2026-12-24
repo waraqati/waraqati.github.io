@@ -123,7 +123,11 @@ List<List<_Band>> _paginate(List<List<_Band>> groups) {
 class _PaperBuilder {
   _PaperBuilder(this.paper, PdfFonts fonts, this.size)
     : labels = ExamLabels.of(paper),
-      layout = TextLayout(fonts, rtl: !ExamLabels.of(paper).english);
+      layout = TextLayout(
+        fonts,
+        rtl: !ExamLabels.of(paper).english,
+        scale: size / paper.fontSize,
+      );
 
   final ExamDraft paper;
   final ExamLabels labels;
@@ -141,9 +145,16 @@ class _PaperBuilder {
   double _left(double start, double width) =>
       _rtl ? _margin + _width - start - width : _margin + start;
 
-  void _text(PdfGraphics canvas, TextLine line, double start, double top) {
-    canvas.setFillColor(PdfColors.black);
-    line.draw(canvas, _left(start, line.width), top - line.spec.baseline);
+  /// [beside] سطر آخر على الصف نفسه، ليقف النصان على خط كتابة واحد.
+  void _text(
+    PdfGraphics canvas,
+    TextLine line,
+    double start,
+    double top, {
+    TextLine? beside,
+  }) {
+    final baseline = math.max(line.baseline, beside?.baseline ?? 0);
+    line.draw(canvas, _left(start, line.width), top - baseline);
   }
 
   void _dots(PdfGraphics canvas, double start, double end, double y) {
@@ -196,7 +207,7 @@ class _PaperBuilder {
     ]);
     final middle = layout.lines(labels.kind(paper.kind), title, _width * 0.26);
     double height(List<TextLine> lines) =>
-        lines.fold(0, (sum, l) => sum + l.spec.lineHeight);
+        lines.fold(0, (sum, l) => sum + l.height);
     final tallest = [first, middle, last].map(height).reduce(math.max);
     final lastWidth = last.fold(0.0, (w, l) => math.max(w, l.width));
 
@@ -209,7 +220,7 @@ class _PaperBuilder {
       var y = top;
       for (final line in lines) {
         _text(canvas, line, start(line), y);
-        y -= line.spec.lineHeight;
+        y -= line.height;
       }
     }
 
@@ -237,7 +248,7 @@ class _PaperBuilder {
             canvas,
             starts[i] + names[i].width + 4,
             starts[i + 1] - 10,
-            top - small.size * 0.3 - small.baseline - 1.5,
+            top - small.size * 0.3 - names[i].baseline - 1.5,
           );
         }
       }),
@@ -259,7 +270,9 @@ class _PaperBuilder {
     var title = question.title.trim();
     var usedFirstText = false;
     var usedPrompt = false;
-    if (question.isFree) {
+    // الفروع الفارغة لا تُطبع، فلا تغيّر شكل السؤال الحر.
+    final free = branches.every((b) => b.type == BranchType.free);
+    if (free && (title.isEmpty || question.isFree)) {
       // السؤال الحر: نصه الأول هو العنوان ولا يتكرر تحته.
       title =
           single?.items
@@ -307,18 +320,31 @@ class _PaperBuilder {
         ? <TextLine>[]
         : layout.lines(title, strong, room);
     final count = math.max(1, lines.length);
-    final row = strong.lineHeight;
+    double row(int i) => i < lines.length
+        ? math.max(strong.lineHeight, lines[i].height)
+        : strong.lineHeight;
     return [
       for (var i = 0; i < count; i++)
-        _Band(row, (canvas, top) {
+        _Band(row(i), (canvas, top) {
           canvas
             ..setFillColor(const PdfColor(0.93, 0.93, 0.94))
-            ..drawRect(_margin, top - row, _width, row + (i > 0 ? 0.3 : 0))
+            ..drawRect(
+              _margin,
+              top - row(i),
+              _width,
+              row(i) + (i > 0 ? 0.3 : 0),
+            )
             ..fillPath();
           if (i == 0) {
-            _text(canvas, label, pad, top);
+            _text(canvas, label, pad, top, beside: lines.firstOrNull);
             if (end != null) {
-              _text(canvas, end, _width - pad - end.width, top);
+              _text(
+                canvas,
+                end,
+                _width - pad - end.width,
+                top,
+                beside: lines.firstOrNull,
+              );
             }
           }
           if (i < lines.length) {
@@ -369,7 +395,7 @@ class _PaperBuilder {
       for (final line in words) {
         head.add(
           _Band(
-            strong.lineHeight,
+            line.height,
             (canvas, top) =>
                 _text(canvas, line, (_width - line.width) / 2, top),
           ),
@@ -458,15 +484,20 @@ class _PaperBuilder {
     );
     return [
       for (var i = 0; i < lines.length; i++)
-        _Band(spec.lineHeight, (canvas, top) {
-          if (i == 0 && mark != null) _text(canvas, mark, 4, top);
+        _Band(lines[i].height, (canvas, top) {
+          if (i == 0 && mark != null) {
+            _text(canvas, mark, 4, top, beside: lines[i]);
+          }
           if (i == 0 && tail != null) {
-            _text(canvas, tail, _width - tail.width, top);
+            _text(canvas, tail, _width - tail.width, top, beside: lines[i]);
           }
           _text(canvas, lines[i], start, top);
         }),
     ];
   }
+
+  TextLine _tallest(Iterable<TextLine> lines) =>
+      lines.reduce((a, b) => a.height >= b.height ? a : b);
 
   /// الخيارات في سطر واحد إن اتسعت، وإلا في عمودين، وإلا تحت بعضها.
   List<_Band> _options(List<String> options) {
@@ -484,9 +515,16 @@ class _PaperBuilder {
     if (columns > 1) {
       return [
         for (var i = 0; i < whole.length; i += columns)
-          _Band(body.lineHeight, (canvas, top) {
+          _Band(_tallest(whole.skip(i).take(columns)).height, (canvas, top) {
+            final tallest = _tallest(whole.skip(i).take(columns));
             for (var c = 0; c < columns && i + c < whole.length; c++) {
-              _text(canvas, whole[i + c], _hang + c * room / columns, top);
+              _text(
+                canvas,
+                whole[i + c],
+                _hang + c * room / columns,
+                top,
+                beside: tallest,
+              );
             }
           }),
       ];
@@ -498,8 +536,8 @@ class _PaperBuilder {
       final lines = layout.lines(options[i], body, _width - start);
       for (var n = 0; n < lines.length; n++) {
         bands.add(
-          _Band(body.lineHeight, (canvas, top) {
-            if (n == 0) _text(canvas, letter, _hang, top);
+          _Band(lines[n].height, (canvas, top) {
+            if (n == 0) _text(canvas, letter, _hang, top, beside: lines[n]);
             _text(canvas, lines[n], start, top);
           }),
         );

@@ -7,6 +7,7 @@ import '../../state/paper_editor.dart';
 import '../../widgets/pickers.dart';
 import 'branch_sheet.dart';
 import 'subject_look.dart';
+import 'typing_bar.dart';
 
 /// تبويبات الأسئلة: س1 س2 … ثم «+».
 class QuestionTabs extends StatelessWidget {
@@ -138,7 +139,7 @@ class _TabState extends State<_Tab> {
   );
 }
 
-/// الشريط السفلي: إدراج فرع، أو أدوات الفقرة أثناء الكتابة.
+/// الشريط السفلي: إدراج فرع، أو أدوات الكتابة.
 class EditorBar extends StatelessWidget {
   const EditorBar({super.key, required this.editor});
 
@@ -150,7 +151,7 @@ class EditorBar extends StatelessWidget {
     child: editor.active == null
         ? _InsertBar(editor: editor)
         // يمنع فقدان المؤشر عند ضغط أزرار الشريط.
-        : TextFieldTapRegion(child: _TypingBar(editor: editor)),
+        : TextFieldTapRegion(child: TypingBar(editor: editor)),
   );
 }
 
@@ -271,111 +272,4 @@ class _InsertButton extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _TypingBar extends StatelessWidget {
-  const _TypingBar({required this.editor});
-
-  final PaperEditor editor;
-
-  /// يدرج نقاط الفراغ مكان المؤشر.
-  void _insertBlank(Question item) {
-    final text = editor.active!.text;
-    const dots = ' .............. ';
-    final all = text.text;
-    final at = text.selection.isValid
-        ? text.selection
-        : TextSelection.collapsed(offset: all.length);
-    text.value = TextEditingValue(
-      text: all.replaceRange(at.start, at.end, dots),
-      selection: TextSelection.collapsed(offset: at.start + dots.length),
-    );
-    editor.edit(() => item.text = text.text);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final found = editor.findItem(editor.active?.id);
-    Widget tool(IconData icon, String tip, VoidCallback? onTap) => IconButton(
-      tooltip: tip,
-      color: Colors.white,
-      disabledColor: Colors.white38,
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      onPressed: onTap,
-      icon: Icon(icon),
-    );
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-      constraints: const BoxConstraints(maxWidth: 520, minHeight: 56),
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      decoration: BoxDecoration(
-        color: AppColors.ink,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        children: [
-          if (found case (final branch, final i)) ...[
-            Expanded(
-              child: Row(
-                children: [
-                  Flexible(
-                    child: TextButton.icon(
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                      ),
-                      onPressed: () =>
-                          editor.addItem(branch, afterId: branch.items[i].id),
-                      icon: const Icon(Icons.add),
-                      label: const Text(
-                        'فقرة',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
-                  if (branch.type == BranchType.fillBlank)
-                    Flexible(
-                      child: TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                        ),
-                        onPressed: () => _insertBlank(branch.items[i]),
-                        child: const Text('فراغ', maxLines: 1),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            if (branch.items.length > 1) ...[
-              tool(
-                Icons.arrow_upward,
-                'نقل الفقرة لأعلى',
-                i > 0 ? () => editor.moveItem(branch.items[i].id, -1) : null,
-              ),
-              tool(
-                Icons.arrow_downward,
-                'نقل الفقرة لأسفل',
-                i < branch.items.length - 1
-                    ? () => editor.moveItem(branch.items[i].id, 1)
-                    : null,
-              ),
-            ],
-            tool(
-              Icons.delete_outline,
-              'حذف الفقرة',
-              () => editor.deleteItem(branch.items[i].id),
-            ),
-          ] else
-            const Spacer(),
-          tool(
-            Icons.keyboard_hide_outlined,
-            'إنهاء الكتابة',
-            () => FocusManager.instance.primaryFocus?.unfocus(),
-          ),
-        ],
-      ),
-    );
-  }
 }

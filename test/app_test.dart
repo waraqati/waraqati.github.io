@@ -178,7 +178,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip('إنهاء الكتابة'), findsOneWidget);
 
-    await tester.tap(find.text('فقرة'));
+    await tester.tap(find.byTooltip('فقرة جديدة'));
     await tester.pumpAndSettle();
     expect(find.text('2'), findsOneWidget);
     await tester.tap(find.byTooltip('تراجع'));
@@ -217,7 +217,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'عاصمة العراق');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('فراغ'));
+    await tester.tap(find.byTooltip('إضافة فراغ'));
     await tester.pumpAndSettle();
     expect(find.textContaining('عاصمة العراق ....'), findsOneWidget);
     expect(find.byTooltip('إنهاء الكتابة'), findsOneWidget);
@@ -296,5 +296,42 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('الورقة جاهزة للطباعة'), findsOneWidget);
+  });
+
+  testWidgets('الغامق والحجم واللون على التحديد ثم التراجع', (tester) async {
+    await pumpApp(tester, textScale: 1.3);
+    await tester.tap(find.text('الفيزياء'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ابدأ الورقة'));
+    await tester.pumpAndSettle();
+    final field = find.byType(TextField);
+    await tester.enterText(field, 'قوة الجسم');
+    await tester.pumpAndSettle();
+    TextEditingController text() => tester.widget<TextField>(field).controller!;
+    text().selection = const TextSelection(baseOffset: 4, extentOffset: 9);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('غامق'));
+    await tester.pumpAndSettle();
+    expect(text().text, 'قوة **الجسم**');
+    expect(text().selection.textInside(text().text), 'الجسم');
+
+    await tester.tap(find.byTooltip('الحجم واللون'));
+    await tester.pumpAndSettle();
+    expect(find.text('النص المحدد'), findsOneWidget);
+    await tester.ensureVisible(find.byTooltip('حجم 18'));
+    await tester.tap(find.byTooltip('حجم 18'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('أحمر'));
+    await tester.pumpAndSettle();
+    expect(text().text, 'قوة [[18:[[#C62828:**الجسم**]]]]');
+    expect(tester.takeException(), isNull);
+
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byTooltip('تراجع'));
+      await tester.pumpAndSettle();
+    }
+    expect(text().text, 'قوة الجسم');
+    await tester.pump(const Duration(seconds: 2));
   });
 }
