@@ -1,4 +1,5 @@
 import 'exam.dart';
+import 'print_style.dart';
 import 'subject.dart';
 
 /// تسميات الورقة بحسب لغتها. ورقة الإنكليزي من اليسار وبعناوين إنكليزية.
@@ -30,6 +31,20 @@ class ExamLabels {
       : marksCount(value);
 
   String question(int index) => english ? 'Q${index + 1}' : 'س${index + 1}';
+
+  static const List<String> _ordinals = [
+    'الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', //
+    'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر',
+  ];
+
+  /// رقم السؤال كما يُطبع.
+  String printedQuestion(int index, QuestionNumbering numbering) =>
+      switch (numbering) {
+        QuestionNumbering.short => question(index),
+        QuestionNumbering.long when english => 'Question ${index + 1}',
+        QuestionNumbering.long =>
+          'السؤال ${index < _ordinals.length ? _ordinals[index] : index + 1}',
+      };
 
   String letter(int index) {
     final letters = english ? _latinLetters : _arabicLetters;

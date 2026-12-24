@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'print_style.dart';
 import 'subject.dart';
 
 /// نوع الورقة. [label] للعناوين و[phrase] لجملة البدء (منصوبة).
@@ -180,10 +181,12 @@ class ExamDraft {
     this.duration = '',
     this.onePage = true,
     this.fontSize = defaultFontSize,
+    PrintStyle? style,
     required this.createdAt,
     required this.updatedAt,
     List<ExamQuestion>? questions,
   }) : id = id ?? newId(),
+       style = style ?? PrintStyle(),
        questions = questions ?? [];
 
   /// يرمي [FormatException] إن لم تكن البيانات ورقة صالحة.
@@ -203,6 +206,7 @@ class ExamDraft {
       teacher: _text(json['teacher']),
       duration: _text(json['duration']),
       onePage: json['onePage'] != false,
+      style: PrintStyle.fromJson(json['style']),
       fontSize: (_number(json['fontSize']) ?? defaultFontSize).clamp(
         minFontSize,
         maxFontSize,
@@ -215,8 +219,7 @@ class ExamDraft {
 
   static const int schemaVersion = 1;
 
-  /// أصغر خط يصل إليه التصغير التلقائي. يصير خياراً في الإعدادات لاحقاً.
-  static const double minFontSize = 11;
+  static const double minFontSize = PrintStyle.lowestFontSize;
   static const double maxFontSize = 24;
   static const double defaultFontSize = 14;
 
@@ -232,6 +235,7 @@ class ExamDraft {
   /// تصغير الخط تلقائياً حتى تتسع الورقة في صفحة واحدة.
   bool onePage;
   double fontSize;
+  PrintStyle style;
   final DateTime createdAt;
   DateTime updatedAt;
   List<ExamQuestion> questions;
@@ -251,6 +255,7 @@ class ExamDraft {
     'duration': duration,
     'onePage': onePage,
     'fontSize': fontSize,
+    'style': style.toJson(),
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
     'questions': [for (final question in questions) question.toJson()],

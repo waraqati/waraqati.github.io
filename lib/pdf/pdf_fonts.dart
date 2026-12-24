@@ -3,22 +3,25 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 
+import '../models/print_style.dart';
+
 /// ملفات الخطوط كما تُقرأ من الحزمة. تُحمّل مرة واحدة.
 class PdfFontFiles {
   PdfFontFiles._(this._regular, this._bold, this._symbols, this._marks);
 
-  static Future<PdfFontFiles>? _loading;
+  static final Map<PrintFont, Future<PdfFontFiles>> _loading = {};
 
-  static Future<PdfFontFiles> load() async {
+  static Future<PdfFontFiles> load([PrintFont font = PrintFont.cairo]) async {
     try {
-      return await (_loading ??= _load());
+      return await (_loading[font] ??= _load(font.file));
     } on Object {
-      _loading = null; // نحاول مرة أخرى في الطلب التالي
+      // نحاول مرة أخرى في الطلب التالي.
+      _loading.remove(font)?.ignore();
       rethrow;
     }
   }
 
-  static Future<PdfFontFiles> _load() async {
+  static Future<PdfFontFiles> _load(String family) async {
     // بالتتابع: Future.wait لا يعمل مع المستقبلات المتزامنة لحزمة الملفات.
     Future<ByteData> font(String name) =>
         rootBundle.load('assets/pdf/$name.ttf');
@@ -27,10 +30,10 @@ class PdfFontFiles {
           as Map<String, dynamic>,
     );
     return PdfFontFiles._(
-      await font('Cairo-400'),
-      await font('Cairo-700'),
+      await font('$family-400'),
+      await font('$family-700'),
       await font('Symbols'),
-      [await marks('Cairo-400'), await marks('Cairo-700')],
+      [await marks('$family-400'), await marks('$family-700')],
     );
   }
 
@@ -74,61 +77,66 @@ class PdfFonts {
   }
 }
 
-/// نقاط ارتكاز التشكيل، بوحدة حجم الخط.
+/// مواضع التشكيل على كل شكل حرف، محسوبة مسبقاً بـ HarfBuzz.
+/// انظر `tool/make_pdf_fonts.py`.
 class MarkAnchors {
   MarkAnchors(Map<String, dynamic> json)
-    : _unit = (json['unitsPerEm'] as num).toDouble() {
-    (json['base'] as Map<String, dynamic>).forEach((cp, value) {
-      _bases[int.parse(cp)] = [value as List<dynamic>];
-    });
-    (json['lig'] as Map<String, dynamic>).forEach((cp, value) {
-      _bases[int.parse(cp)] = (value as List<dynamic>).cast<List<dynamic>>();
-    });
-    (json['mark'] as Map<String, dynamic>).forEach((cp, value) {
-      _marks[int.parse(cp)] = (value as List<dynamic>).cast<num>();
-    });
-    (json['stack'] as Map<String, dynamic>).forEach((cp, value) {
-      _stack[int.parse(cp)] = (value as List<dynamic>).cast<num>();
-    });
-  }
+    : _unit = (json['unitsPerEm'] as num).toDouble(),
+      _shaddaHeight = (json['shaddaHeight'] as num).toDouble(),
+      _single = _read(json['single']),
+      _stacked = _read(json['stacked']);
 
   final double _unit;
-  final Map<int, List<List<dynamic>>> _bases = {};
-  final Map<int, List<num>> _marks = {};
-  final Map<int, List<num>> _stack = {};
+  final double _shaddaHeight;
+  final Map<int, List<Map<int, List<num>>>> _single;
+  final Map<int, List<Map<int, List<num>>>> _stacked;
 
-  /// إزاحة كل علامة عن نقطة بداية الحرف [base] الذي عرضه [advance].
+  static Map<int, List<Map<int, List<num>>>> _read(Object? json) => {
+    for (final MapEntry(:key, :value)
+        in (json! as Map<String, dynamic>).entries)
+      int.parse(key): [
+        for (final part in value as List<dynamic>)
+          {
+            for (final entry in (part as Map<String, dynamic>).entries)
+              int.parse(entry.key): (entry.value as List<dynamic>).cast<num>(),
+          },
+      ],
+  };
+
+  static const int _shadda = 0x651;
+
+  static bool _below(int mark) =>
+      mark == 0x64D || mark == 0x650 || mark == 0x655;
+
+  /// إزاحة كل علامة عن بداية الحرف [form] الذي عرضه [advance].
   List<(int mark, double x, double y)> place(
-    int base,
+    int form,
     double advance,
     List<(int mark, int component)> marks,
   ) {
+    if (marks.isEmpty) return const [];
+    List<num>? find(
+      Map<int, List<Map<int, List<num>>>> table,
+      int part,
+      int m,
+    ) {
+      final parts = table[form];
+      if (parts == null) return null;
+      return parts[part < parts.length ? part : parts.length - 1][m];
+    }
+
     final out = <(int, double, double)>[];
-    final parts = _bases[base];
-    final shadda = <int, (double, double)>{};
-    for (final (mark, component) in marks) {
-      final anchor = _marks[mark];
-      if (anchor == null) continue;
-      final under = shadda[component];
-      final stacked = _stack[mark];
-      if (under != null && stacked != null && anchor[0] == 0) {
-        out.add((
-          mark,
-          under.$1 + stacked[0] / _unit,
-          under.$2 + stacked[1] / _unit,
-        ));
-        continue;
+    for (final (mark, part) in marks) {
+      final single = find(_single, part, mark);
+      final doubled =
+          mark != _shadda && marks.any((m) => m.$1 == _shadda && m.$2 == part);
+      final stacked = doubled ? find(_stacked, part, mark) : null;
+      final point = stacked ?? single;
+      final x = point == null ? advance / 2 : point[0] / _unit;
+      var y = point == null ? 0.0 : point[1] / _unit;
+      if (doubled && stacked == null && !_below(mark)) {
+        y += _shaddaHeight * 0.9 / _unit;
       }
-      final part = parts == null
-          ? null
-          : parts[component < parts.length ? component : parts.length - 1];
-      final point = (part?[anchor[0].toInt()] as List<dynamic>?)?.cast<num>();
-      final x =
-          (point == null ? advance : point[0] / _unit) -
-          (point == null ? advance / 2 : 0) -
-          anchor[1] / _unit;
-      final y = point == null ? 0.0 : (point[1] - anchor[2]) / _unit;
-      if (mark == 0x651) shadda[component] = (x, y);
       out.add((mark, x, y));
     }
     return out;

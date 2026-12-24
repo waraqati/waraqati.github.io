@@ -84,10 +84,20 @@ class TextLine {
 }
 
 class TextLayout {
-  TextLayout(this.fonts, {required this.rtl, this.scale = 1});
+  TextLayout(
+    this.fonts, {
+    required this.rtl,
+    this.scale = 1,
+    this.boldAll = false,
+    this.color = PdfColors.black,
+  });
 
   final PdfFonts fonts;
   final bool rtl;
+  final bool boldAll;
+
+  /// لون النص الذي لم يلوّنه المدرس.
+  final PdfColor color;
 
   /// نسبة التصغير التلقائي، لتصغر الأحجام الخاصة مع بقية الورقة.
   final double scale;
@@ -100,10 +110,10 @@ class TextLayout {
       inks.add(
         _Ink(
           style.size == null ? spec.size : style.size! * scale,
-          spec.bold || style.bold,
+          boldAll || spec.bold || style.bold,
           style.underline,
           style.color == null
-              ? PdfColors.black
+              ? color
               : PdfColor.fromInt(0xFF000000 | style.color!),
         ),
       );

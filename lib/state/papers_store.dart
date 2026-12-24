@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../app/app_info.dart';
 import '../models/arabic_text.dart';
 import '../models/exam.dart';
+import '../models/print_style.dart';
 import '../models/subject.dart';
 import 'home_controller.dart';
 
@@ -30,6 +31,7 @@ class PapersStore extends ChangeNotifier {
   static const String _gradeKey = '${AppInfo.storagePrefix}last_grade';
   static const String _schoolKey = '${AppInfo.storagePrefix}last_school';
   static const String _teacherKey = '${AppInfo.storagePrefix}last_teacher';
+  static const String _styleKey = '${AppInfo.storagePrefix}last_style';
 
   final SharedPreferences _prefs;
   final DateTime Function() _now;
@@ -91,6 +93,7 @@ class PapersStore extends ChangeNotifier {
       // ما كتبه المدرس في آخر ورقة، كي لا يعيده كل مرة.
       school: _prefs.getString(_schoolKey) ?? '',
       teacher: _prefs.getString(_teacherKey) ?? '',
+      style: _lastStyle(),
       createdAt: time,
       updatedAt: time,
       questions: [for (var i = 0; i < questions; i++) ExamQuestion()],
@@ -123,8 +126,19 @@ class PapersStore extends ChangeNotifier {
     if (paper.grade.isNotEmpty) await _write(_gradeKey, paper.grade);
     if (paper.school.isNotEmpty) await _write(_schoolKey, paper.school);
     if (paper.teacher.isNotEmpty) await _write(_teacherKey, paper.teacher);
+    await _write(_styleKey, jsonEncode(paper.style.toJson()));
     notifyListeners();
     return true;
+  }
+
+  PrintStyle _lastStyle() {
+    try {
+      return PrintStyle.fromJson(
+        jsonDecode(_prefs.getString(_styleKey) ?? '{}'),
+      );
+    } on Object {
+      return PrintStyle();
+    }
   }
 
   Future<bool> delete(ExamDraft paper) async {

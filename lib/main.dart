@@ -19,6 +19,16 @@ Future<void> main() async {
       'DejaVu Sans',
     ], await rootBundle.loadString('assets/pdf/DejaVu-LICENSE.txt'));
   });
+  LicenseRegistry.addLicense(() async* {
+    for (final (name, file) in const [
+      ('Amiri', 'Amiri'),
+      ('Noto Naskh Arabic', 'NotoNaskh'),
+      ('Tajawal', 'Tajawal'),
+    ]) {
+      final text = await rootBundle.loadString('assets/pdf/$file-OFL.txt');
+      yield LicenseEntryWithLineBreaks([name], text);
+    }
+  });
   final prefs = await SharedPreferences.getInstance();
   runApp(WaraqatiRoot(prefs: prefs));
 }

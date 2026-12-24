@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:waraqati/models/arabic_text.dart';
 import 'package:waraqati/models/exam.dart';
+import 'package:waraqati/models/print_style.dart';
 import 'package:waraqati/models/subject.dart';
 import 'package:waraqati/state/home_controller.dart';
 import 'package:waraqati/state/papers_store.dart';
@@ -95,6 +96,22 @@ void main() {
     expect(store.count, 1);
     expect(store.unreadable, 1);
     expect(prefs.getString('waraqati_exams.paper.bad'), '{oops');
+  });
+
+  test('شكل الورقة يُحفظ وينتقل إلى الورقة التالية', () async {
+    final paper = await add(open(), Subject.math);
+    paper.style
+      ..font = PrintFont.amiri
+      ..color = 0x1565C0
+      ..basmala = true;
+    await open().save(paper);
+    final store = open();
+    final next = await add(store, Subject.physics);
+    expect(next.style.toJson(), paper.style.toJson());
+    next.style.font = PrintFont.naskh;
+    expect(store.byId(paper.id)!.style.font, PrintFont.amiri);
+    // ورقة محفوظة من نسخة أقدم بلا شكل تأخذ الشكل الافتراضي.
+    expect(PrintStyle.fromJson(null).toJson(), PrintStyle().toJson());
   });
 
   test('صيغ العدد والوقت', () {

@@ -4,9 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:waraqati/app/app.dart';
 import 'package:waraqati/models/exam.dart';
+import 'package:waraqati/models/print_style.dart';
 import 'package:waraqati/models/subject.dart';
 import 'package:waraqati/state/home_controller.dart';
+import 'package:waraqati/state/paper_editor.dart';
 import 'package:waraqati/state/papers_store.dart';
+import 'package:waraqati/styles/focus/print_style_screen.dart';
 
 Future<void> pumpApp(WidgetTester tester, {double textScale = 1}) async {
   tester.view.physicalSize = const Size(360, 740);
@@ -333,5 +336,42 @@ void main() {
     }
     expect(text().text, 'قوة الجسم');
     await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('شاشة شكل الورقة بخط كبير', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    final store = PapersStore(prefs);
+    final paper = (await store.create(
+      subject: Subject.physics,
+      kind: PaperKind.monthly,
+      grade: '',
+      questions: 1,
+    ))!;
+    final editor = PaperEditor(store, paper);
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await tester.pumpWidget(
+      MaterialApp(home: PrintStyleScreen(editor: editor)),
+    );
+    await tester.tap(find.text('نوع الخط'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('أميري'));
+    await tester.pumpAndSettle();
+    expect(paper.style.font, PrintFont.amiri);
+    await tester.ensureVisible(find.text('خيارات متقدمة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('خيارات متقدمة'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('إطار حول الصفحة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إطار حول الصفحة'));
+    await tester.pumpAndSettle();
+    expect(paper.style.border, isTrue);
+    expect(tester.takeException(), isNull);
+    editor.dispose();
+    await tester.pump();
   });
 }

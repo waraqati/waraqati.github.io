@@ -49,60 +49,67 @@ def single(font, tag):
     return out
 
 
-def point(anchor):
-    return [anchor.XCoordinate, anchor.YCoordinate]
+SHADDA = 0x651
+ZWJ = '\u200d'
+LAM_ALEF = {0x622: 0xFEF5, 0x623: 0xFEF7, 0x625: 0xFEF9, 0x627: 0xFEFB}
 
 
-def anchors(font, cmap):
-    names = {}
-    for cp, name in cmap.items():
-        names.setdefault(name, []).append(cp)
-    data = {'base': {}, 'lig': {}, 'mark': {}, 'stack': {}}
-    fatha, kasra = cmap[0x64E], cmap[0x650]
-    for lookup in font['GPOS'].table.LookupList.Lookup:
-        for sub in lookup.SubTable:
-            sub = getattr(sub, 'ExtSubTable', sub)
-            if sub.LookupType in (4, 5):
-                marks = dict(zip(sub.MarkCoverage.glyphs, sub.MarkArray.MarkRecord))
-                if fatha not in marks:
-                    continue
-                top = marks[fatha].Class
-                low = marks[kasra].Class if kasra in marks else None
-                for glyph, rec in marks.items():
-                    for cp in names.get(glyph, []):
-                        if cp in MARKS and rec.Class in (top, low):
-                            data['mark'][cp] = [int(rec.Class == low), *point(rec.MarkAnchor)]
+def positions(source, cmap):
+    """موضع كل علامة على كل شكل حرف كما يضعها HarfBuzz، بوحدات الخط.
 
-                def pair(record_anchors):
-                    a = record_anchors[top]
-                    b = record_anchors[low] if low is not None else None
-                    return [point(a) if a else None, point(b) if b else None]
+    النتيجة: {شكل: [لكل جزء {علامة: [س، ص]}]}، وجدول ثانٍ للحركة فوق الشدّة.
+    """
+    import uharfbuzz as hb
 
-                if sub.LookupType == 4:
-                    for glyph, rec in zip(sub.BaseCoverage.glyphs, sub.BaseArray.BaseRecord):
-                        for cp in names.get(glyph, []):
-                            if 0x621 <= cp <= 0x6FF or cp >= 0xFB50:
-                                data['base'][cp] = pair(rec.BaseAnchor)
-                else:
-                    for glyph, rec in zip(sub.LigatureCoverage.glyphs, sub.LigatureArray.LigatureAttach):
-                        for cp in names.get(glyph, []):
-                            data['lig'][cp] = [pair(c.LigatureAnchor) for c in rec.ComponentRecord]
-            elif sub.LookupType == 6:
-                # حركة فوق شدّة: موضع الحركة على الشدّة، ونقطة الارتكاز في الحركة.
-                firsts = dict(zip(sub.Mark1Coverage.glyphs, sub.Mark1Array.MarkRecord))
-                seconds = dict(zip(sub.Mark2Coverage.glyphs, sub.Mark2Array.Mark2Record))
-                shadda = seconds.get(cmap[0x651])
-                if not shadda:
-                    continue
-                for glyph, rec in firsts.items():
-                    base = shadda.Mark2Anchor[rec.Class]
-                    for cp in names.get(glyph, []):
-                        if cp in MARKS and base:
-                            data['stack'][cp] = [
-                                base.XCoordinate - rec.MarkAnchor.XCoordinate,
-                                base.YCoordinate - rec.MarkAnchor.YCoordinate,
-                            ]
-    return data
+    face = hb.Face(hb.Blob.from_file_path(source))
+    font = hb.Font(face)
+    order = TTFont(source).getGlyphOrder()
+
+    def place(text, wanted):
+        """إزاحة العلامات المطلوبة عن بداية الحرف، أو None إن استُبدلت."""
+        buf = hb.Buffer()
+        buf.add_str(text)
+        buf.guess_segment_properties()
+        hb.shape(font, buf, {'liga': False, 'dlig': False})
+        x, out = 0, {}
+        for info, pos in zip(buf.glyph_infos, buf.glyph_positions):
+            name = order[info.codepoint]
+            for cp in wanted:
+                if name == cmap.get(cp):
+                    out[cp] = [x + pos.x_offset, pos.y_offset]
+            x += pos.x_advance
+        return out
+
+    single, stacked = {}, {}
+    marks = [m for m in MARKS if m in cmap]
+
+    def fill(form, before, after, extra=''):
+        plain, over = {}, {}
+        for m in marks:
+            plain.update(place(before + chr(m) + after, [m]))
+            if m != SHADDA:
+                both = place(before + chr(SHADDA) + chr(m) + after, [m, SHADDA])
+                if len(both) == 2:
+                    over[m] = both[m]
+        single.setdefault(form, []).append(plain)
+        stacked.setdefault(form, []).append(over)
+
+    for letter, forms in FORMS.items():
+        if letter not in cmap:
+            continue
+        c = chr(letter)
+        contexts = [('', ''), (ZWJ, ''), ('', ZWJ), (ZWJ, ZWJ)]
+        for form, (left, right) in zip(forms, contexts):
+            fill(form, left + c, right)
+    for alef, form in LAM_ALEF.items():
+        for i, left in enumerate(('', ZWJ)):
+            fill(form + i, left + '\u0644', chr(alef))
+            fill(form + i, left + '\u0644' + chr(alef), '')
+
+    # خطوط تدمج الشدّة والحركة في رسم واحد: نضع الحركة فوق الشدّة بارتفاعها.
+    glyphs = TTFont(source)['glyf']
+    height = glyphs[cmap[SHADDA]].yMax - glyphs[cmap[SHADDA]].yMin
+    return {'single': single, 'stacked': stacked, 'shaddaHeight': height}
 
 
 def prepare(source, name):
@@ -124,7 +131,7 @@ def prepare(source, name):
     cmap = font.getBestCmap()
     missing = [hex(cp) for forms in FORMS.values() for cp in forms if cp not in cmap]
     lam_alef = [hex(cp) for cp in range(0xFEF5, 0xFEFD) if cp not in cmap]
-    data = anchors(font, cmap)
+    data = positions(source, cmap)
     data['unitsPerEm'] = font['head'].unitsPerEm
     for tag in ('GSUB', 'GPOS', 'GDEF', 'STAT', 'DSIG'):
         if tag in font:
@@ -133,7 +140,7 @@ def prepare(source, name):
     with open(f'assets/pdf/{name}.json', 'w') as out:
         json.dump(data, out, separators=(',', ':'))
     print(name, 'added', len(added), 'missing', missing, lam_alef,
-          {k: len(v) for k, v in data.items() if isinstance(v, dict)})
+          sum(len(p) for v in data['single'].values() for p in v), sum(len(p) for v in data['stacked'].values() for p in v))
 
 
 def symbols(source):
@@ -150,6 +157,8 @@ def symbols(source):
     subset.save_font(font, 'assets/pdf/Symbols.ttf', options)
 
 
-prepare(sys.argv[1], 'Cairo-400')
-prepare(sys.argv[2], 'Cairo-700')
-symbols(sys.argv[3])
+if __name__ == '__main__':
+    # python3 tool/make_pdf_fonts.py Name=source.ttf ... symbols=DejaVuSans.ttf
+    for arg in sys.argv[1:]:
+        name, source = arg.split('=', 1)
+        symbols(source) if name == 'symbols' else prepare(source, name)

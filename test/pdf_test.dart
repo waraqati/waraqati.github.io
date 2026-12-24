@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:waraqati/models/exam.dart';
+import 'package:waraqati/models/print_style.dart';
 import 'package:waraqati/models/subject.dart';
 import 'package:waraqati/pdf/arabic_shaper.dart';
 import 'package:waraqati/pdf/paper_pdf.dart';
@@ -103,11 +104,11 @@ void main() {
       final medium = await buildPaperPdf(paperOf(6), files);
       expect(medium.pages, 1);
       expect(medium.fontSize, lessThan(14));
-      expect(medium.fontSize, greaterThanOrEqualTo(ExamDraft.minFontSize));
+      expect(medium.fontSize, greaterThanOrEqualTo(11));
 
       final long = await buildPaperPdf(paperOf(14), files);
       expect(long.pages, greaterThan(1));
-      expect(long.fontSize, greaterThanOrEqualTo(ExamDraft.minFontSize));
+      expect(long.fontSize, greaterThanOrEqualTo(11));
     });
 
     test('إيقاف «صفحة واحدة» يُبقي حجم المدرس', () async {
@@ -148,6 +149,40 @@ void main() {
       paper.questions.first.title = 'سؤال 漢';
       final pdf = await buildPaperPdf(paper, await PdfFontFiles.load());
       expect(pdf.missing, {'漢'});
+    });
+
+    test('كل خط وكل خيار يخرج ورقة بلا رموز ناقصة', () async {
+      for (final font in PrintFont.values) {
+        final files = await PdfFontFiles.load(font);
+        for (final on in [true, false]) {
+          final paper = paperOf(3)
+            ..style = PrintStyle(
+              font: font,
+              boldAll: on,
+              arabicDigits: on,
+              numbering: on ? QuestionNumbering.long : QuestionNumbering.short,
+              shadedTitles: on,
+              separators: on,
+              border: on,
+              basmala: on,
+              header: on,
+              studentLine: on,
+              signatures: on,
+            );
+          paper.questions.first.branches.first.items.first.text =
+              'تُزيَّتُ الأجزاءُ لا تُترَكُ جافّةً، ثمَّ v = 20 m/s';
+          final pdf = await buildPaperPdf(paper, files);
+          expect(pdf.missing, isEmpty, reason: font.name);
+          expect(pdf.pages, 1, reason: font.name);
+        }
+      }
+    });
+
+    test('أصغر خط يتبع اختيار المدرس', () async {
+      final paper = paperOf(8)..style = PrintStyle(minFontSize: 8);
+      final pdf = await buildPaperPdf(paper, await PdfFontFiles.load());
+      expect(pdf.pages, 1);
+      expect(pdf.fontSize, lessThan(11));
     });
   });
 }

@@ -5,6 +5,7 @@ import 'package:pdf/pdf.dart';
 
 import '../models/exam.dart';
 import '../models/exam_labels.dart';
+import '../models/print_style.dart';
 import 'pdf_fonts.dart';
 import 'text_layout.dart';
 
@@ -40,16 +41,30 @@ Future<PaperPdf> buildPaperPdf(ExamDraft paper, PdfFontFiles files) async {
       band.paint?.call(canvas, top);
       top -= band.height;
     }
-    if (pages.length > 1) {
+    if (paper.style.border) {
+      const inset = _margin - 12;
+      canvas
+        ..setStrokeColor(PdfColors.black)
+        ..setLineWidth(1.2)
+        ..drawRect(
+          inset,
+          inset,
+          PdfPageFormat.a4.width - inset * 2,
+          PdfPageFormat.a4.height - inset * 2,
+        )
+        ..strokePath();
+    }
+    if (pages.length > 1 && paper.style.pageNumbers) {
       final text = TextLayout(
         fonts,
         rtl: false,
-      ).line('${i + 1} / ${pages.length}', const TextSpec(10));
+      ).line('${i + 1} / ${pages.length}', const TextSpec(9));
       canvas.setFillColor(PdfColors.black);
       text.draw(
         canvas,
         (PdfPageFormat.a4.width - text.width) / 2,
-        _margin - 16,
+        // تحت الإطار إن وُجد.
+        paper.style.border ? 10 : _margin - 16,
       );
     }
   }
@@ -71,7 +86,7 @@ const double _margin = 34;
       _paginate(_PaperBuilder(paper, fonts, size).build());
   final wanted = at(paper.fontSize);
   if (!paper.onePage || wanted.length == 1) return (paper.fontSize, wanted);
-  const least = ExamDraft.minFontSize;
+  final least = math.min(paper.style.minFontSize, paper.fontSize);
   final target = at(least).length;
   for (var size = paper.fontSize; size > least; size -= 0.5) {
     final pages = at(size);
@@ -127,7 +142,13 @@ class _PaperBuilder {
         fonts,
         rtl: !ExamLabels.of(paper).english,
         scale: size / paper.fontSize,
+        boldAll: paper.style.boldAll,
+        color: _ink(paper.style),
       );
+
+  static PdfColor _ink(PrintStyle style) => style.color == null
+      ? PdfColors.black
+      : PdfColor.fromInt(0xFF000000 | style.color!);
 
   final ExamDraft paper;
   final ExamLabels labels;
@@ -140,6 +161,20 @@ class _PaperBuilder {
   static const double _width = 595.275590551181 - _margin * 2;
 
   bool get _rtl => !labels.english;
+  PrintStyle get _style => paper.style;
+
+  /// أرقام الترقيم والدرجات بالشكل الذي اختاره المدرس.
+  String _digits(String text) {
+    if (!_style.arabicDigits || labels.english) return text;
+    return String.fromCharCodes([
+      for (final c in text.codeUnits)
+        c >= 0x30 && c <= 0x39
+            ? c - 0x30 + 0x660
+            : c == 0x2E
+            ? 0x66B
+            : c,
+    ]);
+  }
 
   /// يحوّل البعد عن بداية السطر (اليمين في العربي) إلى إحداثي أفقي.
   double _left(double start, double width) =>
@@ -172,13 +207,72 @@ class _PaperBuilder {
   _Band _gap(double factor) => _Band(size * factor);
 
   List<List<_Band>> build() {
-    final groups = <List<_Band>>[_header()];
+    final groups = <List<_Band>>[
+      if (_style.basmala) _basmala(),
+      if (_style.header) _header(),
+    ];
     var number = 0;
     for (final question in paper.questions) {
       if (question.isBlank) continue;
+      if (_style.separators && number > 0) groups.add([_rule()]);
       groups.addAll(_question(question, number++));
     }
+    if (_style.signatures) groups.add(_signatures());
     return groups;
+  }
+
+  _Band _rule() => _Band(size * 0.7, (canvas, top) {
+    canvas
+      ..setStrokeColor(PdfColors.grey600)
+      ..setLineWidth(0.6)
+      ..drawLine(
+        _margin,
+        top - size * 0.45,
+        _margin + _width,
+        top - size * 0.45,
+      )
+      ..strokePath();
+  });
+
+  List<_Band> _centered(String text, TextSpec spec) => [
+    for (final line in layout.lines(text, spec, _width))
+      _Band(
+        line.height,
+        (canvas, top) => _text(canvas, line, (_width - line.width) / 2, top),
+      ),
+  ];
+
+  List<_Band> _basmala() => _centered(
+    'بسم الله الرحمن الرحيم',
+    TextSpec(math.min(size + 1, 16), bold: true),
+  );
+
+  List<_Band> _signatures() {
+    final teacher = layout.line(
+      labels.english ? 'Subject teacher' : 'مدرّس المادة',
+      strong,
+    );
+    final head = layout.line(
+      labels.english ? 'School principal' : 'مدير المدرسة',
+      strong,
+    );
+    final name = paper.teacher.trim().isEmpty
+        ? null
+        : layout.line(paper.teacher, body);
+    void centre(PdfGraphics canvas, TextLine line, double at, double top) =>
+        _text(canvas, line, at - line.width / 2, top);
+    const first = _width * 0.2;
+    const last = _width * 0.8;
+    return [
+      _gap(1.4),
+      _Band(strong.lineHeight, (canvas, top) {
+        centre(canvas, teacher, first, top);
+        centre(canvas, head, last, top);
+      }),
+      _Band(size * 2.4, (canvas, top) {
+        if (name != null) centre(canvas, name, first, top);
+      }),
+    ];
   }
 
   // ---- الترويسة ----
@@ -203,7 +297,7 @@ class _PaperBuilder {
     final last = column([
       ('المادة', 'Subject', labels.subject(paper.subject)),
       ('الزمن', 'Time', paper.duration),
-      if (total > 0) ('الدرجة', 'Marks', formatNumber(total)),
+      if (total > 0) ('الدرجة', 'Marks', _digits(formatNumber(total))),
     ]);
     final middle = layout.lines(labels.kind(paper.kind), title, _width * 0.26);
     double height(List<TextLine> lines) =>
@@ -240,18 +334,19 @@ class _PaperBuilder {
         );
         stack(canvas, last, top, (_) => _width - lastWidth);
       }),
-      _Band(small.lineHeight * 1.25, (canvas, top) {
-        const starts = [0.0, _width * 0.54, _width * 0.76, _width + 10];
-        for (var i = 0; i < 3; i++) {
-          _text(canvas, names[i], starts[i], top - small.size * 0.3);
-          _dots(
-            canvas,
-            starts[i] + names[i].width + 4,
-            starts[i + 1] - 10,
-            top - small.size * 0.3 - names[i].baseline - 1.5,
-          );
-        }
-      }),
+      if (_style.studentLine)
+        _Band(small.lineHeight * 1.25, (canvas, top) {
+          const starts = [0.0, _width * 0.54, _width * 0.76, _width + 10];
+          for (var i = 0; i < 3; i++) {
+            _text(canvas, names[i], starts[i], top - small.size * 0.3);
+            _dots(
+              canvas,
+              starts[i] + names[i].width + 4,
+              starts[i + 1] - 10,
+              top - small.size * 0.3 - names[i].baseline - 1.5,
+            );
+          }
+        }),
       _Band(size * 0.9, (canvas, top) {
         canvas
           ..setStrokeColor(PdfColors.black)
@@ -309,11 +404,14 @@ class _PaperBuilder {
 
   List<_Band> _titleBar(String title, double? marks, int number) {
     const pad = 8.0;
-    final label = layout.line('${labels.question(number)}: ', strong);
+    final label = layout.line(
+      '${_digits(labels.printedQuestion(number, _style.numbering))}: ',
+      strong,
+    );
     final labelWidth = label.width + size * 0.35;
     final end = marks == null
         ? null
-        : layout.line('(${labels.marks(marks)})', strong);
+        : layout.line(_digits('(${labels.marks(marks)})'), strong);
     final room =
         _width - pad * 2 - labelWidth - (end == null ? 0 : end.width + 10);
     final lines = title.isEmpty
@@ -326,15 +424,17 @@ class _PaperBuilder {
     return [
       for (var i = 0; i < count; i++)
         _Band(row(i), (canvas, top) {
-          canvas
-            ..setFillColor(const PdfColor(0.93, 0.93, 0.94))
-            ..drawRect(
-              _margin,
-              top - row(i),
-              _width,
-              row(i) + (i > 0 ? 0.3 : 0),
-            )
-            ..fillPath();
+          if (_style.shadedTitles) {
+            canvas
+              ..setFillColor(const PdfColor(0.93, 0.93, 0.94))
+              ..drawRect(
+                _margin,
+                top - row(i),
+                _width,
+                row(i) + (i > 0 ? 0.3 : 0),
+              )
+              ..fillPath();
+          }
           if (i == 0) {
             _text(canvas, label, pad, top, beside: lines.firstOrNull);
             if (end != null) {
@@ -381,7 +481,7 @@ class _PaperBuilder {
           marker: letter == null ? null : '$letter)',
           end: branch.marks == null || letter == null
               ? null
-              : '(${labels.marks(branch.marks!)})',
+              : _digits('(${labels.marks(branch.marks!)})'),
         ),
       );
     }
@@ -428,10 +528,10 @@ class _PaperBuilder {
                 ? '$letter)'
                 : free
                 ? null
-                : '${++number}-',
+                : _digits('${++number}-'),
             hang: free && letter != null,
             end: firstWithLetter && branch.marks != null
-                ? '(${labels.marks(branch.marks!)})'
+                ? _digits('(${labels.marks(branch.marks!)})')
                 : branch.type == BranchType.trueFalse
                 ? '(          )'
                 : null,

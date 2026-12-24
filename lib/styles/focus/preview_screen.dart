@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -15,6 +16,7 @@ import '../../pdf/pdf_fonts.dart';
 import '../../state/paper_editor.dart';
 import '../../widgets/centered_body.dart';
 import '../../widgets/notify.dart';
+import 'print_style_screen.dart';
 
 /// معاينة الورقة كما ستُطبع، مع الطباعة والمشاركة.
 class PreviewScreen extends StatefulWidget {
@@ -59,7 +61,10 @@ class _PreviewScreenState extends State<PreviewScreen> {
     setState(() => _failed = false);
     final PaperPdf pdf;
     try {
-      pdf = await buildPaperPdf(_paper, await PdfFontFiles.load());
+      pdf = await buildPaperPdf(
+        _paper,
+        await PdfFontFiles.load(_paper.style.font),
+      );
     } on Object catch (error, stack) {
       debugPrint('pdf failed: $error\n$stack');
       if (!stale()) setState(() => _failed = true);
@@ -105,6 +110,18 @@ class _PreviewScreenState extends State<PreviewScreen> {
   void _change(VoidCallback change) {
     widget.editor.edit(change);
     unawaited(_build());
+  }
+
+  Future<void> _openStyle() async {
+    final before = jsonEncode(_paper.style.toJson());
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PrintStyleScreen(editor: widget.editor),
+      ),
+    );
+    if (mounted && jsonEncode(_paper.style.toJson()) != before) {
+      unawaited(_build());
+    }
   }
 
   String get _fileName {
@@ -213,7 +230,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
     }
     if (_paper.onePage && pdf.pages > 1) {
       return '$pages. لا تتسع في صفحة واحدة حتى بخط '
-          '${formatNumber(ExamDraft.minFontSize)}';
+          '${formatNumber(_paper.style.minFontSize)}';
     }
     return '$pages بخط $used';
   }
@@ -256,7 +273,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
               title: const Text('صفحة واحدة', style: TextStyle(fontSize: 16)),
               subtitle: Text(
                 'يصغّر الخط حتى تتسع الورقة، ولا ينزل عن '
-                '${formatNumber(ExamDraft.minFontSize)}',
+                '${formatNumber(_paper.style.minFontSize)}',
                 style: const TextStyle(fontSize: 13, color: AppColors.muted),
               ),
               value: _paper.onePage,
@@ -294,7 +311,20 @@ class _PreviewScreenState extends State<PreviewScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              minTileHeight: 52,
+              title: const Text('شكل الورقة'),
+              subtitle: Text(
+                printStyleSummary(_paper.style),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, color: AppColors.muted),
+              ),
+              trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
+              onTap: _openStyle,
+            ),
+            const SizedBox(height: 6),
             Row(
               children: [
                 Expanded(
