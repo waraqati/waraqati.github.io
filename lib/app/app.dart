@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../images/paper_images.dart';
 import '../state/home_controller.dart';
 import '../state/papers_store.dart';
+import '../state/subscriber.dart';
 import '../styles/focus/focus_home.dart';
 import 'app_info.dart';
 import 'appearance.dart';
@@ -22,6 +23,7 @@ class WaraqatiRoot extends StatelessWidget {
   Widget build(BuildContext context) => MultiProvider(
     providers: [
       ChangeNotifierProvider<Appearance>(create: (_) => Appearance(prefs)),
+      ChangeNotifierProvider<Subscriber>(create: (_) => Subscriber(prefs)),
       ChangeNotifierProvider<HomeController>(
         create: (_) => HomeController(prefs),
       ),

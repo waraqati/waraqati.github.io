@@ -1,0 +1,157 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../app/theme.dart';
+import '../state/subscriber.dart';
+
+/// قناة نافذة الحسابات في أندرويد. النظام يعرضها، والتطبيق لا يرى إلا
+/// الحساب الذي يختاره المدرس، بلا أي صلاحية.
+const MethodChannel _accounts = MethodChannel('waraqati/accounts');
+
+/// يكمل فوراً إن كان الإيميل معروفاً، وإلا يطلبه. false عند الإغلاق.
+Future<bool> ensureEmail(BuildContext context) async {
+  if (context.read<Subscriber>().known) return true;
+  return askEmail(context, action: 'متابعة');
+}
+
+Future<bool> askEmail(BuildContext context, {required String action}) async {
+  final done = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    useSafeArea: true,
+    backgroundColor: AppColors.surface,
+    constraints: const BoxConstraints(maxWidth: 560),
+    builder: (_) => _EmailSheet(action: action),
+  );
+  return done ?? false;
+}
+
+class _EmailSheet extends StatefulWidget {
+  const _EmailSheet({required this.action});
+
+  final String action;
+
+  @override
+  State<_EmailSheet> createState() => _EmailSheetState();
+}
+
+class _EmailSheetState extends State<_EmailSheet> {
+  late final TextEditingController _text = TextEditingController(
+    text: context.read<Subscriber>().email,
+  );
+  final FocusNode _focus = FocusNode();
+  String? _problem;
+
+  static bool get _android =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  @override
+  void initState() {
+    super.initState();
+    // أندرويد يعرض حسابات الجهاز مباشرة، فلا يكتب المدرس شيئاً.
+    if (_android && _text.text.isEmpty) unawaited(_choose());
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _choose() async {
+    try {
+      final email = await _accounts.invokeMethod<String>('choose');
+      if (!mounted || email == null) return;
+      setState(() {
+        _text.text = email;
+        _problem = null;
+      });
+    } on PlatformException catch (error) {
+      debugPrint('accounts failed: $error');
+    } on MissingPluginException {
+      // لا نافذة حسابات هنا، والحقل يكفي.
+    }
+  }
+
+  void _submit() {
+    final problem = Subscriber.problem(_text.text);
+    if (problem != null) {
+      setState(() => _problem = problem);
+      _focus.requestFocus();
+      return;
+    }
+    TextInput.finishAutofillContext();
+    unawaited(context.read<Subscriber>().save(_text.text));
+    Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: EdgeInsets.fromLTRB(
+      24,
+      0,
+      24,
+      20 + MediaQuery.viewInsetsOf(context).bottom,
+    ),
+    child: AutofillGroup(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'إيميلك',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'نطلبه مرة واحدة على هذا الجهاز، بلا كلمة سر. نستعمل إيميلك '
+            'لمعرفة عدد المشتركين فقط.',
+            style: TextStyle(fontSize: 14, height: 1.7, color: AppColors.muted),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _text,
+            focusNode: _focus,
+            selectAllOnFocus: false,
+            onEditingComplete: () {},
+            autofocus: !_android,
+            textDirection: TextDirection.ltr,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.done,
+            autofillHints: const [AutofillHints.email],
+            autocorrect: false,
+            enableSuggestions: false,
+            onChanged: (_) {
+              if (_problem != null) setState(() => _problem = null);
+            },
+            onSubmitted: (_) => _submit(),
+            decoration: InputDecoration(
+              labelText: 'الإيميل',
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+              hintText: 'name@gmail.com',
+              hintTextDirection: TextDirection.ltr,
+              errorText: _problem,
+              errorMaxLines: 3,
+            ),
+          ),
+          if (_android) ...[
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: _choose,
+              icon: const Icon(Icons.account_circle_outlined),
+              label: const Text('اختيار من حسابات الجهاز'),
+            ),
+          ],
+          const SizedBox(height: 14),
+          FilledButton(onPressed: _submit, child: Text(widget.action)),
+        ],
+      ),
+    ),
+  );
+}

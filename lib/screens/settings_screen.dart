@@ -9,8 +9,10 @@ import '../app/appearance.dart';
 import '../app/theme.dart';
 import '../widgets/centered_body.dart';
 import '../widgets/notify.dart';
+import '../state/subscriber.dart';
 import 'about_screen.dart';
 import 'appearance_screen.dart';
+import 'email_sheet.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -68,6 +70,22 @@ class SettingsScreen extends StatelessWidget {
                           builder: (_) => const AppearanceScreen(),
                         ),
                       ),
+                    ),
+                    const Divider(),
+                    ListTile(
+                      minTileHeight: 64,
+                      leading: Icon(
+                        Icons.alternate_email,
+                        color: AppColors.primary,
+                      ),
+                      title: const Text('إيميلك'),
+                      subtitle: Text(
+                        context.watch<Subscriber>().known
+                            ? context.watch<Subscriber>().email
+                            : 'يُطلب عند أول طباعة أو تنزيل',
+                        style: TextStyle(color: AppColors.muted),
+                      ),
+                      onTap: () => askEmail(context, action: 'حفظ'),
                     ),
                     const Divider(),
                     ListTile(

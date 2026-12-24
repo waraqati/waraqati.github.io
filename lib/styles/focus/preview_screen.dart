@@ -13,6 +13,7 @@ import '../../models/exam.dart';
 import '../../models/exam_labels.dart';
 import '../../pdf/paper_pdf.dart';
 import '../../pdf/pdf_fonts.dart';
+import '../../screens/email_sheet.dart';
 import '../../state/paper_editor.dart';
 import '../../widgets/centered_body.dart';
 import '../../widgets/notify.dart';
@@ -142,6 +143,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
   Future<void> _run(Future<Object?> Function(Uint8List bytes) action) async {
     final pdf = _pdf;
     if (pdf == null || _busy) return;
+    // الطباعة والتنزيل للمشتركين: يُطلب الإيميل مرة، ثم تكمل العملية نفسها.
+    if (!await ensureEmail(context) || !mounted) return;
     setState(() => _busy = true);
     try {
       await action(pdf.bytes);
