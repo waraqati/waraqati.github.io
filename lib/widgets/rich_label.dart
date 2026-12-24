@@ -1,0 +1,49 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../math/math_view.dart';
+import '../models/rich_text.dart';
+import 'print_fonts.dart';
+
+/// نص منسّق للقراءة فقط. يتجاهل الأحجام الخاصة، فمكانها المعاينة.
+class RichLabel extends StatelessWidget {
+  const RichLabel(this.text, {super.key, required this.style, this.lead = ''});
+
+  final String text;
+  final String lead;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final parse = RichParse(text);
+    var next = 0;
+    final spans = <InlineSpan>[if (lead.isNotEmpty) TextSpan(text: lead)];
+    for (final (run, s) in parse.runs) {
+      final look = TextStyle(
+        fontWeight: s.bold ? FontWeight.w700 : null,
+        decoration: s.underline ? TextDecoration.underline : null,
+        color: s.color == null ? null : Color(0xFF000000 | s.color!),
+        fontFamily: s.font == null ? null : PrintFonts.family(s.font!),
+        fontFamilyFallback: PrintFonts.fallback,
+      );
+      final parts = run.split(equationMark);
+      for (var i = 0; i < parts.length; i++) {
+        if (i > 0 && next < parse.equations.length) {
+          spans.add(
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: MathView(
+                parse.equations[next++].$3,
+                size: (style.fontSize ?? 15) * 1.1,
+                color: look.color ?? style.color ?? const Color(0xFF1C1830),
+              ),
+            ),
+          );
+        }
+        if (parts[i].isNotEmpty) {
+          spans.add(TextSpan(text: parts[i], style: look));
+        }
+      }
+    }
+    return Text.rich(TextSpan(children: spans), style: style);
+  }
+}

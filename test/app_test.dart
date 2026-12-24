@@ -4,9 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:waraqati/app/app.dart';
 import 'package:waraqati/models/exam.dart';
-import 'package:waraqati/models/print_style.dart';
 import 'package:waraqati/models/subject.dart';
+import 'package:waraqati/models/print_style.dart';
 import 'package:waraqati/screens/equation_screen.dart';
+import 'package:waraqati/widgets/print_fonts.dart';
 import 'package:waraqati/state/home_controller.dart';
 import 'package:waraqati/state/paper_editor.dart';
 import 'package:waraqati/state/papers_store.dart';
@@ -24,6 +25,13 @@ Future<void> pumpApp(WidgetTester tester, {double textScale = 1}) async {
 }
 
 void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    for (final font in PrintFont.values) {
+      await PrintFonts.load(font);
+    }
+  });
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('الرئيسية تظهر من اليمين إلى اليسار', (tester) async {
@@ -320,7 +328,7 @@ void main() {
     expect(text().text, 'قوة **الجسم**');
     expect(text().selection.textInside(text().text), 'الجسم');
 
-    await tester.tap(find.byTooltip('الحجم واللون'));
+    await tester.tap(find.byTooltip('الخط والحجم واللون'));
     await tester.pumpAndSettle();
     expect(find.text('النص المحدد'), findsOneWidget);
     await tester.ensureVisible(find.byTooltip('حجم 18'));
@@ -489,4 +497,77 @@ void main() {
       const TextSelection.collapsed(offset: 1),
     );
   }, variant: TargetPlatformVariant.all());
+
+  testWidgets('تنسيق صيغة السؤال ونوع خطها من نافذة الخيارات', (tester) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final prefs = await SharedPreferences.getInstance();
+    await pumpApp(tester);
+    await tester.tap(find.text('الفيزياء'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ابدأ الورقة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('فراغات'));
+    await tester.pumpAndSettle();
+    Branch saved() =>
+        PapersStore(prefs)
+            .list(sort: PaperSort.newest)
+            .first
+            .questions
+            .first
+            .branches
+            .first;
+
+    await tester.tap(find.byIcon(Icons.expand_more));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('غامق'), findsNothing);
+    final prompt = find.widgetWithText(TextField, 'صيغة السؤال');
+    await tester.tap(prompt);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('غامق'), findsOneWidget);
+
+    // حقل فارغ: التنسيق يبدأ من الصيغة الجاهزة.
+    await tester.tap(find.byTooltip('خط تحته'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(saved().prompt, startsWith('__'));
+
+    await tester.enterText(prompt, 'أكمل ما يأتي');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('الخط والحجم واللون'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('خط أميري'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('حجم 18'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(saved().prompt, '[[@amiri:[[18:أكمل ما يأتي]]]]');
+    expect(tester.takeException(), isNull);
+
+    // الكلمات المعطاة بالأدوات نفسها، ثم تغيير النوع والحقل نشط.
+    await tester.enterText(
+      find.widgetWithText(TextField, 'كلمات معطاة (اختياري)'),
+      'قوة، شغل',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('غامق'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(saved().givenWords, '**قوة، شغل**');
+    await tester.scrollUntilVisible(
+      find.text('مسألة'),
+      -60,
+      scrollable: find
+          .ancestor(of: prompt, matching: find.byType(Scrollable))
+          .first,
+    );
+    await tester.tap(find.text('مسألة'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.tap(find.text('تم'));
+    await tester.pumpAndSettle();
+    expect(find.text('أكمل ما يأتي', findRichText: true), findsOneWidget);
+    expect(find.byTooltip('غامق'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

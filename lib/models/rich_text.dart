@@ -1,10 +1,12 @@
-/// التنسيق داخل النص: `**غامق**` و`__خط تحته__` و`[[18:حجم]]` و`[[#C62828:لون]]`.
+/// التنسيق داخل النص: `**غامق**` و`__خط تحته__` و`[[18:حجم]]` و`[[#C62828:لون]]`
+/// و`[[@amiri:نوع الخط]]`.
 ///
 /// يُخزَّن النص مع علاماته، فيبقى مقروءاً وصالحاً للنسخ. القراءة تعطي نمط كل
 /// حرف، والتعديل يغيّر أنماط الحروف ثم يكتب العلامات من جديد، فلا تتشابك.
 library;
 
 import '../math/equations.dart';
+import 'print_style.dart';
 
 /// يحل محل المعادلة في النص الظاهر، حرفاً واحداً لا ينقسم.
 const String equationMark = '\uFFFC';
@@ -15,6 +17,7 @@ class RichStyle {
     this.underline = false,
     this.size,
     this.color,
+    this.font,
   });
 
   static const RichStyle plain = RichStyle();
@@ -28,22 +31,28 @@ class RichStyle {
   /// ‎0xRRGGBB، أو null للأسود.
   final int? color;
 
+  /// null لخط الورقة.
+  final PrintFont? font;
+
   RichStyle _with({
     bool? bold,
     bool? underline,
     double? Function()? size,
     int? Function()? color,
+    PrintFont? Function()? font,
   }) => RichStyle(
     bold: bold ?? this.bold,
     underline: underline ?? this.underline,
     size: size == null ? this.size : size(),
     color: color == null ? this.color : color(),
+    font: font == null ? this.font : font(),
   );
 
   RichStyle withBold(bool value) => _with(bold: value);
   RichStyle withUnderline(bool value) => _with(underline: value);
   RichStyle withSize(double? value) => _with(size: () => value);
   RichStyle withColor(int? value) => _with(color: () => value);
+  RichStyle withFont(PrintFont? value) => _with(font: () => value);
 
   @override
   bool operator ==(Object other) =>
@@ -51,17 +60,18 @@ class RichStyle {
       other.bold == bold &&
       other.underline == underline &&
       other.size == size &&
-      other.color == color;
+      other.color == color &&
+      other.font == font;
 
   @override
-  int get hashCode => Object.hash(bold, underline, size, color);
+  int get hashCode => Object.hash(bold, underline, size, color, font);
 }
 
 const double minTextSize = 6;
 const double maxTextSize = 60;
 
 final RegExp _token = RegExp(
-  r'\[\[(\d{1,2}(?:\.5)?|#[0-9A-Fa-f]{6}):|\]\]|\*+|_+|\n',
+  r'\[\[(\d{1,2}(?:\.5)?|#[0-9A-Fa-f]{6}|@(?:cairo|naskh|amiri|tajawal)):|\]\]|\*+|_+|\n',
 );
 
 /// نتيجة قراءة نص منسّق، لكل وحدة نصية فيه نمطها وهل هي علامة.
@@ -104,6 +114,9 @@ class RichParse {
           final color = int.parse(value.substring(1), radix: 16);
           // الأعمق يغلب، لأنه أُغلق أولاً.
           _apply(start, token, (s) => s.color == null ? s.withColor(color) : s);
+        } else if (value.startsWith('@')) {
+          final font = PrintFont.values.byName(value.substring(1));
+          _apply(start, token, (s) => s.font == null ? s.withFont(font) : s);
         } else {
           final size = double.parse(value).clamp(minTextSize, maxTextSize);
           _apply(start, token, (s) => s.size == null ? s.withSize(size) : s);
@@ -233,7 +246,7 @@ RichEdit restyle(
   return (text: written, start: at, end: at);
 }
 
-/// يكتب العلامات متداخلة: الحجم ثم اللون ثم الخط تحته ثم الغامق.
+/// يكتب العلامات متداخلة: نوع الخط ثم الحجم ثم اللون ثم الخط تحته ثم الغامق.
 (String, List<int>) _write(String text, List<RichStyle> styles) {
   final out = StringBuffer();
   final positions = <int>[];
@@ -266,7 +279,7 @@ RichEdit restyle(
     }
   }
 
-  void line(int from, int to) => group(
+  void sized(int from, int to) => group(
     from,
     to,
     (s) => s.size,
@@ -295,6 +308,14 @@ RichEdit restyle(
         ),
       ),
     ),
+  );
+
+  void line(int from, int to) => group(
+    from,
+    to,
+    (s) => s.font,
+    (font) => font == null ? null : ('[[@${font.name}:', ']]'),
+    sized,
   );
 
   var start = 0;

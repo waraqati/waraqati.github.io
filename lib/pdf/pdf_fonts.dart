@@ -3,59 +3,96 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 
+import '../models/exam.dart';
 import '../models/print_style.dart';
 
-/// ملفات الخطوط كما تُقرأ من الحزمة. تُحمّل مرة واحدة.
-class PdfFontFiles {
-  PdfFontFiles._(
-    this._regular,
-    this._bold,
-    this._symbols,
-    this._math,
-    this._marks,
+class _FamilyFiles {
+  const _FamilyFiles(this.regular, this.bold, this.marks);
+
+  final ByteData regular;
+  final ByteData bold;
+  final List<MarkAnchors> marks;
+
+  FontFamily attach(PdfDocument document) => FontFamily(
+    FontFace(PdfTtfFont(document, regular), marks[0]),
+    FontFace(PdfTtfFont(document, bold), marks[1]),
   );
+}
 
-  static final Map<PrintFont, Future<PdfFontFiles>> _loading = {};
+/// ملفات الخطوط كما تُقرأ من الحزمة. كل خط يُحمّل مرة واحدة.
+class PdfFontFiles {
+  PdfFontFiles._(this._main, this._others, this._symbols, this._math);
 
-  static Future<PdfFontFiles> load([PrintFont font = PrintFont.cairo]) async {
-    try {
-      return await (_loading[font] ??= _load(font.file));
-    } on Object {
-      // نحاول مرة أخرى في الطلب التالي.
-      _loading.remove(font)?.ignore();
-      rethrow;
-    }
-  }
+  static final Map<PrintFont, _FamilyFiles> _families = {};
+  static ByteData? _symbolsFile;
+  static ByteData? _mathFile;
 
-  static Future<PdfFontFiles> _load(String family) async {
+  /// خط الورقة [font]، ومعه [others] المستعملة في أجزاء من نصها.
+  static Future<PdfFontFiles> load([
+    PrintFont font = PrintFont.cairo,
+    Iterable<PrintFont> others = const [],
+  ]) async {
     // بالتتابع: Future.wait لا يعمل مع المستقبلات المتزامنة لحزمة الملفات.
-    Future<ByteData> font(String name) =>
-        rootBundle.load('assets/pdf/$name.ttf');
-    Future<MarkAnchors> marks(String name) async => MarkAnchors(
-      jsonDecode(await rootBundle.loadString('assets/pdf/$name.json'))
-          as Map<String, dynamic>,
-    );
+    final main = await _family(font);
+    final extra = <PrintFont, _FamilyFiles>{};
+    for (final other in others) {
+      if (other != font) extra[other] = await _family(other);
+    }
     return PdfFontFiles._(
-      await font('$family-400'),
-      await font('$family-700'),
-      await font('Symbols'),
-      await rootBundle.load('assets/math/WaraqatiMath.ttf'),
-      [await marks('$family-400'), await marks('$family-700')],
+      main,
+      extra,
+      _symbolsFile ??= await rootBundle.load('assets/pdf/Symbols.ttf'),
+      _mathFile ??= await rootBundle.load('assets/math/WaraqatiMath.ttf'),
     );
   }
 
-  final ByteData _regular;
-  final ByteData _bold;
+  static Future<PdfFontFiles> forPaper(ExamDraft paper) {
+    final text = jsonEncode(paper.toJson());
+    return load(paper.style.font, [
+      for (final font in PrintFont.values)
+        if (text.contains('[[@${font.name}:')) font,
+    ]);
+  }
+
+  static Future<_FamilyFiles> _family(PrintFont font) async {
+    final ready = _families[font];
+    if (ready != null) return ready;
+    Future<ByteData> file(int weight) =>
+        rootBundle.load('assets/pdf/${font.file}-$weight.ttf');
+    Future<MarkAnchors> marks(int weight) async => MarkAnchors(
+      jsonDecode(
+        await rootBundle.loadString('assets/pdf/${font.file}-$weight.json'),
+      ) as Map<String, dynamic>,
+    );
+    return _families[font] = _FamilyFiles(await file(400), await file(700), [
+      await marks(400),
+      await marks(700),
+    ]);
+  }
+
+  final _FamilyFiles _main;
+  final Map<PrintFont, _FamilyFiles> _others;
   final ByteData _symbols;
   final ByteData _math;
-  final List<MarkAnchors> _marks;
 
   PdfFonts attach(PdfDocument document) => PdfFonts(
-    FontFace(PdfTtfFont(document, _regular), _marks[0]),
-    FontFace(PdfTtfFont(document, _bold), _marks[1]),
+    _main.attach(document),
+    {
+      for (final MapEntry(:key, :value) in _others.entries)
+        key: value.attach(document),
+    },
     FontFace(PdfTtfFont(document, _symbols), null),
     FontFace(PdfTtfFont(document, _math), null),
   );
+}
+
+class FontFamily {
+  const FontFamily(this.regular, this.bold);
+
+  final FontFace regular;
+  final FontFace bold;
+
+  FontFace weight({required bool bold}) => bold ? this.bold : regular;
 }
 
 class FontFace {
@@ -68,18 +105,21 @@ class FontFace {
 }
 
 class PdfFonts {
-  PdfFonts(this.regular, this.bold, this.symbols, this.math);
+  PdfFonts(this.main, this.others, this.symbols, this.math);
 
-  final FontFace regular;
-  final FontFace bold;
+  final FontFamily main;
+  final Map<PrintFont, FontFamily> others;
   final FontFace symbols;
   final FontFace math;
 
   /// رموز لا يملكها أي خط، لننبّه المدرس إليها.
   final Set<int> missing = {};
 
-  FontFace faceFor(int rune, {required bool bold}) {
-    final main = bold ? this.bold : regular;
+  /// null لخط الورقة.
+  FontFamily family(PrintFont? font) => others[font] ?? main;
+
+  FontFace faceFor(int rune, {required bool bold, PrintFont? font}) {
+    final main = family(font).weight(bold: bold);
     if (main.font.isRuneSupported(rune)) return main;
     if (symbols.font.isRuneSupported(rune)) return symbols;
     missing.add(rune);

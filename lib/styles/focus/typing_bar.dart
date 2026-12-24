@@ -5,8 +5,10 @@ import '../../app/theme.dart';
 import '../../math/equations.dart';
 import '../../models/exam.dart';
 import '../../models/exam_labels.dart';
+import '../../models/print_style.dart';
 import '../../models/rich_text.dart';
 import '../../state/paper_editor.dart';
+import '../../widgets/print_fonts.dart';
 import 'equation_flow.dart';
 
 enum _Panel { none, format, more }
@@ -52,7 +54,7 @@ class _TypingBarState extends State<TypingBar> {
     builder: (context) {
       final field = _editor.active;
       if (field == null) return const SizedBox.shrink();
-      final value = field.text.value;
+      final value = field.formattable;
       final styles = selectedStyles(
         value.text,
         value.selection.start,
@@ -122,10 +124,10 @@ class _TypingBarState extends State<TypingBar> {
               child: const _ToolText('√x', ltr: true),
             ),
           _Tool(
-            tip: 'الحجم واللون',
+            tip: 'الخط والحجم واللون',
             selected: _panel == _Panel.format,
             onTap: () => _toggle(_Panel.format),
-            child: const _ToolText('Aa'),
+            child: const _ToolText('الخط', size: 14),
           ),
           _Tool(
             tip: 'غامق',
@@ -165,6 +167,8 @@ class _TypingBarState extends State<TypingBar> {
     final paper = _editor.paper.fontSize;
     final first = styles.firstOrNull;
     final sameSize = styles.every((s) => s.size == first?.size);
+    final sameFont = styles.every((s) => s.font == first?.font);
+    final paperFont = _editor.paper.style.font;
     final sameColor = styles.every((s) => s.color == first?.color);
     final size = first?.size ?? paper;
 
@@ -188,6 +192,36 @@ class _TypingBarState extends State<TypingBar> {
             style: const TextStyle(fontSize: 13, color: Color(0xFFC9C5D8)),
           ),
           const SizedBox(height: 4),
+          SizedBox(
+            height: 48,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final font in PrintFont.values)
+                  _Tool(
+                    tip: 'خط ${font.label}',
+                    flexible: false,
+                    width: 80,
+                    selected:
+                        any && sameFont && (first?.font ?? paperFont) == font,
+                    // خط الورقة نفسه يعني «بلا خط خاص».
+                    onTap: any
+                        ? () => _editor.formatActive(
+                            (s) => s.withFont(font == paperFont ? null : font),
+                          )
+                        : null,
+                    child: Text(
+                      font.label,
+                      style: TextStyle(
+                        fontFamily: PrintFonts.family(font),
+                        fontFamilyFallback: PrintFonts.fallback,
+                        fontSize: 18,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
           Row(
             children: [
               _Tool(
@@ -449,6 +483,7 @@ class _Tool extends StatelessWidget {
     required this.child,
     this.selected = false,
     this.flexible = true,
+    this.width = 48,
   });
 
   final String tip;
@@ -458,6 +493,7 @@ class _Tool extends StatelessWidget {
 
   /// يتقاسم عرض الشريط مع إخوته، أو يأخذ 48 ثابتة داخل قائمة أفقية.
   final bool flexible;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
@@ -481,7 +517,7 @@ class _Tool extends StatelessWidget {
             onTap: onTap,
             child: SizedBox(
               height: 48,
-              width: flexible ? null : 48,
+              width: flexible ? null : width,
               child: Center(
                 child: IconTheme.merge(
                   data: IconThemeData(color: color),

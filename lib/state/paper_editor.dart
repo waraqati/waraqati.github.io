@@ -12,13 +12,32 @@ enum SaveState { saved, saving, failed }
 
 /// الحقل الذي يكتب فيه المدرس الآن.
 class ActiveField {
-  const ActiveField(this.id, this.text, this.commit);
+  const ActiveField(
+    this.id,
+    this.text,
+    this.commit, {
+    this.inSheet = false,
+    this.placeholder,
+  });
+
+  /// الحقل داخل نافذة لها شريطها، فلا يظهر الشريط في الشاشة خلفها.
+  final bool inSheet;
+
+  /// ما يُطبع إن تُرك الحقل فارغاً. تنسيق حقل فارغ يبدأ منه.
+  final String? placeholder;
 
   final String id;
   final TextEditingController text;
 
   /// يحفظ نص الحقل في الورقة بعد تعديل لم يأتِ من الكيبورد.
   final ValueChanged<String> commit;
+
+  TextEditingValue get formattable => text.text.isEmpty && placeholder != null
+      ? TextEditingValue(
+          text: placeholder!,
+          selection: TextSelection.collapsed(offset: placeholder!.length),
+        )
+      : text.value;
 }
 
 /// حالة ورقة مفتوحة: التعديل، والتراجع والإعادة، والحفظ التلقائي.
@@ -142,7 +161,7 @@ class PaperEditor extends ChangeNotifier {
 
   /// ينسّق التحديد، أو نص الحقل كله إن لم يوجد تحديد.
   void formatActive(RichStyle Function(RichStyle) change) {
-    final value = active?.text.value;
+    final value = active?.formattable;
     if (value == null) return;
     final result = restyle(
       value.text,
@@ -189,6 +208,7 @@ class PaperEditor extends ChangeNotifier {
   }
 
   void setActive(ActiveField field, {required bool focused}) {
+    if (_disposed) return;
     if (focused) {
       if (focusRequest == field.id) focusRequest = null;
       active = field;

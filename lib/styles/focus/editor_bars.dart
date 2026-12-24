@@ -150,7 +150,7 @@ class EditorBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SafeArea(
     top: false,
-    child: editor.active == null
+    child: editor.active?.inSheet ?? true
         ? _InsertBar(editor: editor)
         // يمنع فقدان المؤشر عند ضغط أزرار الشريط.
         : TextFieldTapRegion(child: TypingBar(editor: editor)),

@@ -52,7 +52,12 @@ class _BoundFieldState extends State<BoundField> {
     if (mounted) _focus.requestFocus();
   });
 
-  void _focusChanged() => widget.onFocus?.call(_text, _focus.hasFocus);
+  bool _wasFocused = false;
+
+  void _focusChanged() {
+    _wasFocused = _focus.hasFocus;
+    widget.onFocus?.call(_text, _wasFocused);
+  }
 
   @override
   void didUpdateWidget(BoundField old) {
@@ -70,6 +75,13 @@ class _BoundFieldState extends State<BoundField> {
 
   @override
   void dispose() {
+    if (_wasFocused) {
+      // حقل حُذف وفيه المؤشر لا يصله حدث فقدانه.
+      final left = widget.onFocus;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => left?.call(_text, false),
+      );
+    }
     _focus
       ..removeListener(_focusChanged)
       ..dispose();

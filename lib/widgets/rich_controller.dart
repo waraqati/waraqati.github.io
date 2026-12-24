@@ -5,6 +5,7 @@ import '../math/equations.dart';
 import '../math/math_view.dart';
 import '../models/exam.dart';
 import '../models/rich_text.dart';
+import 'print_fonts.dart';
 
 /// يعرض التنسيق أثناء الكتابة، والعلامات باهتة وصغيرة، والمعادلات مرسومة.
 ///
@@ -85,6 +86,8 @@ class RichController extends TextEditingController {
         color: colorAt(i),
         decoration: s.underline || active ? TextDecoration.underline : null,
         fontSize: sizeAt(i),
+        fontFamily: s.font == null ? null : PrintFonts.family(s.font!),
+        fontFamilyFallback: PrintFonts.fallback,
       );
     }
 

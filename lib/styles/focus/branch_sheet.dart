@@ -5,6 +5,7 @@ import '../../models/exam.dart';
 import '../../models/exam_labels.dart';
 import '../../state/paper_editor.dart';
 import '../../widgets/bound_field.dart';
+import 'typing_bar.dart';
 
 /// الأنواع التي يدعمها المحرر الآن. البقية تحتاج أدوات خاصة وتأتي لاحقاً.
 const List<BranchType> kBasicTypes = [
@@ -48,42 +49,88 @@ class _BranchTools extends StatelessWidget {
   final PaperEditor editor;
   final Branch branch;
 
+  Widget _field({
+    required String name,
+    required String value,
+    required ValueChanged<String> write,
+    required InputDecoration decoration,
+    required TextDirection? direction,
+    String? placeholder,
+  }) {
+    final id = '${branch.id}.$name';
+    void save(String v) => editor.edit(field: id, () => write(v));
+    return _Gap(
+      key: ValueKey(id),
+      child: BoundField(
+        value: value,
+        rich: true,
+        textDirection: direction,
+        requestFocus: editor.focusRequest == id,
+        onFocus: (text, focused) => editor.setActive(
+          ActiveField(id, text, save, inSheet: true, placeholder: placeholder),
+          focused: focused,
+        ),
+        onChanged: save,
+        decoration: decoration,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final typing = editor.active?.inSheet ?? false;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // ثابت، ليبقى زر الإنهاء ظاهراً مع الكيبورد.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: _title(context),
+          ),
+          Flexible(child: _options(context)),
+          // تنسيق صيغة السؤال من مكانها، بالأدوات نفسها.
+          if (typing)
+            SafeArea(
+              top: false,
+              child: TextFieldTapRegion(child: TypingBar(editor: editor)),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _title(BuildContext context) {
+    final branches = editor.question.branches;
+    final letter = ExamLabels.of(editor.paper).letter(branches.indexOf(branch));
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            branches.length > 1 ? 'الفرع $letter' : 'خيارات السؤال',
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+          ),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('تم'),
+        ),
+      ],
+    );
+  }
+
+  Widget _options(BuildContext context) {
     final labels = ExamLabels.of(editor.paper);
     final branches = editor.question.branches;
     final index = branches.indexOf(branch);
     final type = branch.type;
     final direction = labels.english ? TextDirection.ltr : null;
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        24,
-        0,
-        24,
-        20 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  branches.length > 1
-                      ? 'الفرع ${labels.letter(index)}'
-                      : 'خيارات السؤال',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('تم'),
-              ),
-            ],
-          ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -106,33 +153,27 @@ class _BranchTools extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           if (type != BranchType.free)
-            _Gap(
-              child: BoundField(
-                value: branch.prompt,
-                textDirection: direction,
-                onChanged: (v) => editor.edit(
-                  field: '${branch.id}.prompt',
-                  () => branch.prompt = v,
-                ),
-                decoration: InputDecoration(
-                  labelText: 'صيغة السؤال',
-                  hintText: labels.defaultPrompt(type),
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
-                ),
+            _field(
+              name: 'prompt',
+              value: branch.prompt,
+              // يُطلب بالمعرّف لأن التراجع يستبدل كائنات الورقة.
+              write: (v) => editor.branch(branch.id)?.prompt = v,
+              direction: direction,
+              placeholder: labels.defaultPrompt(type),
+              decoration: InputDecoration(
+                labelText: 'صيغة السؤال',
+                hintText: labels.defaultPrompt(type),
+                floatingLabelBehavior: FloatingLabelBehavior.always,
               ),
             ),
           if (type == BranchType.fillBlank)
-            _Gap(
-              child: BoundField(
-                value: branch.givenWords,
-                textDirection: direction,
-                onChanged: (v) => editor.edit(
-                  field: '${branch.id}.words',
-                  () => branch.givenWords = v,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'كلمات معطاة (اختياري)',
-                ),
+            _field(
+              name: 'words',
+              value: branch.givenWords,
+              write: (v) => editor.branch(branch.id)?.givenWords = v,
+              direction: direction,
+              decoration: const InputDecoration(
+                labelText: 'كلمات معطاة (اختياري)',
               ),
             ),
           if (branches.length > 1)
@@ -192,7 +233,7 @@ class _BranchTools extends StatelessWidget {
 }
 
 class _Gap extends StatelessWidget {
-  const _Gap({required this.child});
+  const _Gap({super.key, required this.child});
 
   final Widget child;
 

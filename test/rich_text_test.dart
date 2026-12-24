@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:waraqati/models/print_style.dart';
 import 'package:waraqati/models/rich_text.dart';
 
 void main() {
@@ -90,5 +91,24 @@ void main() {
         }
       }
     }
+  });
+
+  test('نوع الخط لجزء من النص', () {
+    final edit = restyle(
+      'اقرأ النص الآتي',
+      5,
+      9,
+      (s) => s.withFont(PrintFont.amiri),
+    );
+    expect(edit.text, 'اقرأ [[@amiri:النص]] الآتي');
+    final both = restyle(edit.text, 0, 0, (s) => s.withSize(18));
+    final parse = RichParse(both.text);
+    expect(parse.plain, 'اقرأ النص الآتي');
+    expect(parse.runs.map((r) => r.$2.font), [null, PrintFont.amiri, null]);
+    expect(parse.runs.every((r) => r.$2.size == 18), isTrue);
+    expect(
+      restyle(both.text, 0, 0, (_) => RichStyle.plain).text,
+      'اقرأ النص الآتي',
+    );
   });
 }

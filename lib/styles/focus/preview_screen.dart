@@ -61,10 +61,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
     setState(() => _failed = false);
     final PaperPdf pdf;
     try {
-      pdf = await buildPaperPdf(
-        _paper,
-        await PdfFontFiles.load(_paper.style.font),
-      );
+      pdf = await buildPaperPdf(_paper, await PdfFontFiles.forPaper(_paper));
     } on Object catch (error, stack) {
       debugPrint('pdf failed: $error\n$stack');
       if (!stale()) setState(() => _failed = true);

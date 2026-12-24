@@ -5,6 +5,7 @@ import '../../models/exam.dart';
 import '../../models/exam_labels.dart';
 import '../../state/paper_editor.dart';
 import '../../widgets/bound_field.dart';
+import '../../widgets/rich_label.dart';
 import 'branch_sheet.dart';
 
 /// السؤال الظاهر: عنوان اختياري، ثم الفروع وفقراتها.
@@ -118,14 +119,15 @@ class _BranchView extends StatelessWidget {
         ? labels.defaultPrompt(branch.type)
         : branch.prompt.trim();
     final notes = [
-      if (letter != null && branch.marks != null) marksCount(branch.marks!),
+      if (letter != null && branch.marks != null)
+        ('', marksCount(branch.marks!)),
       if (branch.type == BranchType.fillBlank &&
           branch.givenWords.trim().isNotEmpty)
-        'الكلمات: ${branch.givenWords.trim()}',
+        ('الكلمات: ', branch.givenWords.trim()),
       if (branch.answerLines > 0 &&
           branch.type != BranchType.choice &&
           branch.type != BranchType.trueFalse)
-        'أسطر الإجابة: ${branch.answerLines}',
+        ('أسطر الإجابة: ', '${branch.answerLines}'),
     ];
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
@@ -155,7 +157,7 @@ class _BranchView extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        RichLabel(
                           prompt,
                           style: TextStyle(
                             fontSize: 15,
@@ -165,9 +167,10 @@ class _BranchView extends StatelessWidget {
                             color: free ? AppColors.muted : AppColors.ink,
                           ),
                         ),
-                        for (final note in notes)
-                          Text(
+                        for (final (lead, note) in notes)
+                          RichLabel(
                             note,
+                            lead: lead,
                             style: const TextStyle(
                               fontSize: 13,
                               height: 1.6,

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:pdf/pdf.dart';
 
 import '../math/math_layout.dart';
+import '../models/print_style.dart';
 import '../models/rich_text.dart';
 import 'arabic_shaper.dart';
 import 'pdf_fonts.dart';
@@ -23,7 +24,9 @@ const double _baselineFactor = 1.12;
 
 /// نمط الرسم النهائي لحرف بعد دمج نمط الفقرة مع تنسيق المدرس.
 class _Ink {
-  const _Ink(this.size, this.bold, this.underline, this.color);
+  const _Ink(this.size, this.bold, this.underline, this.color, this.font);
+
+  final PrintFont? font;
 
   final double size;
   final bool bold;
@@ -205,6 +208,7 @@ class TextLayout {
           style.color == null
               ? color
               : PdfColor.fromInt(0xFF000000 | style.color!),
+          style.font,
         ),
       );
       final parts = text.split('\n');
@@ -241,7 +245,8 @@ class TextLayout {
     if (box != null) return box.width;
     final rune = displayRune(c);
     final ink = inks[c.style];
-    return fonts.faceFor(rune, bold: ink.bold).advance(rune) * ink.size;
+    return fonts.faceFor(rune, bold: ink.bold, font: ink.font).advance(rune) *
+        ink.size;
   }
 
   List<TextLine> _paragraph(
@@ -335,7 +340,7 @@ class TextLayout {
         continue;
       }
       final rune = displayRune(c);
-      final next = fonts.faceFor(rune, bold: ink.bold);
+      final next = fonts.faceFor(rune, bold: ink.bold, font: ink.font);
       if (!identical(next, face) || c.style != style) {
         flush();
         face = next;
@@ -343,7 +348,7 @@ class TextLayout {
       }
       tallest = math.max(tallest, ink.size);
       final advance = next.advance(rune);
-      final main = ink.bold ? fonts.bold : fonts.regular;
+      final main = fonts.family(ink.font).weight(bold: ink.bold);
       for (final (mark, dx, dy) in main.anchors!.place(
         rune,
         advance,

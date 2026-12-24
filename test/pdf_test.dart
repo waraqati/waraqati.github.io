@@ -144,6 +144,24 @@ void main() {
       expect((await buildPaperPdf(huge, files)).pages, greaterThan(2));
     });
 
+    test('أجزاء بخطوط مختلفة في الورقة نفسها', () async {
+      final paper = paperOf(1);
+      paper.questions.first.title =
+          'نص [[@amiri:قَوْلُهُ]] [[@naskh:**نسخ**]] [[@tajawal:تجوال A]]';
+      final pdf = await buildPaperPdf(
+        paper,
+        await PdfFontFiles.forPaper(paper),
+      );
+      expect(pdf.missing, isEmpty);
+      final plain = paperOf(1);
+      final one = await buildPaperPdf(
+        plain,
+        await PdfFontFiles.forPaper(plain),
+      );
+      // الخط الإضافي يدخل الملف عند استعماله فقط.
+      expect(pdf.bytes.length, greaterThan(one.bytes.length + 2000));
+    });
+
     test('الرمز غير المدعوم يُبلَّغ عنه', () async {
       final paper = paperOf(1);
       paper.questions.first.title = 'سؤال 漢';
