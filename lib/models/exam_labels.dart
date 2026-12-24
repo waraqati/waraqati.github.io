@@ -13,6 +13,22 @@ class ExamLabels {
   static const _arabicLetters = 'أبجدهوزحطي';
   static const _latinLetters = 'ABCDEFGHIJ';
 
+  String kind(PaperKind kind) => !english
+      ? kind.label
+      : switch (kind) {
+          PaperKind.daily => 'Daily Exam',
+          PaperKind.monthly => 'Monthly Exam',
+          PaperKind.midterm => 'Mid-Year Exam',
+          PaperKind.finalExam => 'Final Exam',
+          PaperKind.review => 'Review',
+        };
+
+  String subject(Subject subject) => english ? 'English' : subject.fullName;
+
+  String marks(double value) => english
+      ? '${formatNumber(value)} ${value == 1 ? 'mark' : 'marks'}'
+      : marksCount(value);
+
   String question(int index) => english ? 'Q${index + 1}' : 'س${index + 1}';
 
   String letter(int index) {

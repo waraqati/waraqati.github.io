@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -265,5 +266,35 @@ void main() {
     expect(find.text('حل المسائل الآتية'), findsOneWidget);
     expect(find.text('أسطر الإجابة: 1'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('شاشة المعاينة تفتح وأزرارها جاهزة بلا طابعة', (tester) async {
+    const channel = MethodChannel('net.nfet.printing');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (_) async => 1,
+    );
+    await pumpApp(tester, textScale: 1.3);
+    await tester.tap(find.text('الفيزياء'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ابدأ الورقة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('معاينة وطباعة'));
+    await tester.pump();
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(tester.takeException(), isNull);
+    expect(find.text('صفحة واحدة بخط 14'), findsOneWidget);
+    expect(find.text('لن يُطبع الفارغ: 5 أسئلة'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 21));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('الورقة جاهزة للطباعة'), findsOneWidget);
   });
 }

@@ -11,6 +11,14 @@ Future<void> main() async {
     final text = await rootBundle.loadString('assets/fonts/Alexandria-OFL.txt');
     yield LicenseEntryWithLineBreaks(const ['Alexandria'], text);
   });
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const [
+      'Cairo',
+    ], await rootBundle.loadString('assets/pdf/Cairo-OFL.txt'));
+    yield LicenseEntryWithLineBreaks(const [
+      'DejaVu Sans',
+    ], await rootBundle.loadString('assets/pdf/DejaVu-LICENSE.txt'));
+  });
   final prefs = await SharedPreferences.getInstance();
   runApp(WaraqatiRoot(prefs: prefs));
 }

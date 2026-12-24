@@ -11,6 +11,7 @@ import '../../widgets/centered_body.dart';
 import 'branch_sheet.dart';
 import 'editor_bars.dart';
 import 'paper_info_screen.dart';
+import 'preview_screen.dart';
 import 'question_view.dart';
 import 'subject_look.dart';
 
@@ -53,6 +54,13 @@ class _PaperScreenState extends State<PaperScreen> {
   void _openInfo() => Navigator.of(context).push(
     MaterialPageRoute<void>(builder: (_) => PaperInfoScreen(editor: _editor)),
   );
+
+  void _openPreview() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => PreviewScreen(editor: _editor)),
+    );
+  }
 
   Future<void> _editMarks() => showDialog<void>(
     context: context,
@@ -117,7 +125,12 @@ class _PaperScreenState extends State<PaperScreen> {
             bottom: false,
             child: Column(
               children: [
-                _TopBar(editor: _editor, look: look, onInfo: _openInfo),
+                _TopBar(
+                  editor: _editor,
+                  look: look,
+                  onInfo: _openInfo,
+                  onPreview: _openPreview,
+                ),
                 QuestionTabs(editor: _editor, look: look),
                 Expanded(
                   child: Material(
@@ -196,21 +209,24 @@ class _TopBar extends StatelessWidget {
     required this.editor,
     required this.look,
     required this.onInfo,
+    required this.onPreview,
   });
 
   final PaperEditor editor;
   final SubjectLook look;
   final VoidCallback onInfo;
+  final VoidCallback onPreview;
 
   @override
   Widget build(BuildContext context) {
     final failed = editor.saveState == SaveState.failed;
     final total = editor.totalMarks;
+    final light = look.onColor == Colors.white;
     Widget travel(IconData icon, String tip, VoidCallback? onTap) => IconButton(
       tooltip: tip,
       color: look.onColor,
       disabledColor: look.onColor.withValues(alpha: 0.35),
-      constraints: const BoxConstraints(minWidth: 46, minHeight: 48),
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
       onPressed: onTap,
       icon: Icon(icon),
     );
@@ -276,7 +292,20 @@ class _TopBar extends StatelessWidget {
           ),
           travel(Icons.undo, 'تراجع', editor.canUndo ? editor.undo : null),
           travel(Icons.redo, 'إعادة', editor.canRedo ? editor.redo : null),
-          const SizedBox(width: 6),
+          IconButton.filled(
+            tooltip: 'معاينة وطباعة',
+            style: IconButton.styleFrom(
+              fixedSize: const Size.square(48),
+              backgroundColor: look.onColor,
+              foregroundColor: light ? look.color : Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+            ),
+            onPressed: onPreview,
+            icon: const Icon(Icons.print_outlined),
+          ),
+          const SizedBox(width: 12),
         ],
       ),
     );

@@ -154,6 +154,8 @@ class ExamQuestion {
   double? marks;
   List<Branch> branches;
 
+  bool get isBlank => title.trim().isEmpty && branches.every((b) => b.isBlank);
+
   /// السؤال الحر بلا عنوان: نصه الأول هو العنوان.
   bool get isFree => branches.every((b) => b.type == BranchType.free);
 
@@ -176,6 +178,8 @@ class ExamDraft {
     this.school = '',
     this.teacher = '',
     this.duration = '',
+    this.onePage = true,
+    this.fontSize = 14,
     required this.createdAt,
     required this.updatedAt,
     List<ExamQuestion>? questions,
@@ -198,6 +202,11 @@ class ExamDraft {
       school: _text(json['school']),
       teacher: _text(json['teacher']),
       duration: _text(json['duration']),
+      onePage: json['onePage'] != false,
+      fontSize: (_number(json['fontSize']) ?? 14).clamp(
+        minFontSize,
+        maxFontSize,
+      ),
       createdAt: created,
       updatedAt: json['updatedAt'] == null ? created : _date(json['updatedAt']),
       questions: _maps(json['questions']).map(ExamQuestion.fromJson).toList(),
@@ -205,6 +214,10 @@ class ExamDraft {
   }
 
   static const int schemaVersion = 1;
+
+  /// أصغر خط يصل إليه التصغير التلقائي. يصير خياراً في الإعدادات لاحقاً.
+  static const double minFontSize = 11;
+  static const double maxFontSize = 24;
 
   final String id;
   String title;
@@ -214,6 +227,10 @@ class ExamDraft {
   String school;
   String teacher;
   String duration;
+
+  /// تصغير الخط تلقائياً حتى تتسع الورقة في صفحة واحدة.
+  bool onePage;
+  double fontSize;
   final DateTime createdAt;
   DateTime updatedAt;
   List<ExamQuestion> questions;
@@ -231,6 +248,8 @@ class ExamDraft {
     'school': school,
     'teacher': teacher,
     'duration': duration,
+    'onePage': onePage,
+    'fontSize': fontSize,
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
     'questions': [for (final question in questions) question.toJson()],

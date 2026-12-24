@@ -14,6 +14,8 @@
   <style>html, body { background: #FFFFFF; }</style>
 </head>
 <body>
+  <!-- عارض PDF من ملفات الموقع نفسه، بلا خادم خارجي -->
+  <script>window.dartPdfJsBaseUrl = new URL("pdfjs/", document.baseURI).href;</script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
