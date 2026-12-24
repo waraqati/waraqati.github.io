@@ -10,7 +10,7 @@ import '../../state/papers_store.dart';
 import '../../widgets/centered_body.dart';
 import 'branch_sheet.dart';
 import 'editor_bars.dart';
-import 'paper_info_screen.dart';
+import 'paper_settings_screen.dart';
 import 'preview_screen.dart';
 import 'question_view.dart';
 import 'subject_look.dart';
@@ -52,7 +52,10 @@ class _PaperScreenState extends State<PaperScreen> {
   }
 
   void _openInfo() => Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => PaperInfoScreen(editor: _editor)),
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          PaperSettingsScreen(editor: _editor, onPreview: _openPreview),
+    ),
   );
 
   void _openPreview() {
@@ -238,7 +241,7 @@ class _TopBar extends StatelessWidget {
           BackButton(color: look.onColor),
           Expanded(
             child: Tooltip(
-              message: 'معلومات الورقة',
+              message: 'إعدادات الورقة',
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
                 onTap: failed ? editor.retrySave : onInfo,

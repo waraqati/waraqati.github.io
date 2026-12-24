@@ -179,6 +179,7 @@ class ExamDraft {
     this.school = '',
     this.teacher = '',
     this.duration = '',
+    this.heading = '',
     this.onePage = true,
     this.fontSize = defaultFontSize,
     PrintStyle? style,
@@ -205,6 +206,7 @@ class ExamDraft {
       school: _text(json['school']),
       teacher: _text(json['teacher']),
       duration: _text(json['duration']),
+      heading: _text(json['heading']),
       onePage: json['onePage'] != false,
       style: PrintStyle.fromJson(json['style']),
       fontSize: (_number(json['fontSize']) ?? defaultFontSize).clamp(
@@ -232,6 +234,9 @@ class ExamDraft {
   String teacher;
   String duration;
 
+  /// العنوان المطبوع وسط الترويسة. الفارغ يعني اسم نوع الورقة.
+  String heading;
+
   /// تصغير الخط تلقائياً حتى تتسع الورقة في صفحة واحدة.
   bool onePage;
   double fontSize;
@@ -253,6 +258,7 @@ class ExamDraft {
     'school': school,
     'teacher': teacher,
     'duration': duration,
+    'heading': heading,
     'onePage': onePage,
     'fontSize': fontSize,
     'style': style.toJson(),

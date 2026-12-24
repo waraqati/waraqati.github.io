@@ -35,6 +35,9 @@ class PrintStyle {
     this.studentLine = true,
     this.signatures = false,
     this.pageNumbers = true,
+    this.authority = '',
+    this.principal = '',
+    this.footerText = '',
   });
 
   factory PrintStyle.fromJson(Object? source) {
@@ -42,6 +45,7 @@ class PrintStyle {
     final normal = PrintStyle();
     bool flag(String key, bool fallback) =>
         json[key] is bool ? json[key] as bool : fallback;
+    String text(String key) => json[key] is String ? json[key] as String : '';
     T pick<T extends Enum>(List<T> values, String key, T fallback) =>
         values.firstWhere((v) => v.name == json[key], orElse: () => fallback);
     final color = json['color'];
@@ -63,6 +67,9 @@ class PrintStyle {
       studentLine: flag('studentLine', normal.studentLine),
       signatures: flag('signatures', normal.signatures),
       pageNumbers: flag('pageNumbers', normal.pageNumbers),
+      authority: text('authority'),
+      principal: text('principal'),
+      footerText: text('footerText'),
     );
   }
 
@@ -89,6 +96,13 @@ class PrintStyle {
   bool signatures;
   bool pageNumbers;
 
+  /// الجهة فوق اسم المدرسة، مثل «مديرية تربية البصرة».
+  String authority;
+  String principal;
+
+  /// عبارة في آخر الورقة، مثل «مع تمنياتي لكم بالنجاح».
+  String footerText;
+
   Map<String, dynamic> toJson() => {
     'font': font.name,
     'boldAll': boldAll,
@@ -104,5 +118,8 @@ class PrintStyle {
     'studentLine': studentLine,
     'signatures': signatures,
     'pageNumbers': pageNumbers,
+    'authority': authority,
+    'principal': principal,
+    'footerText': footerText,
   };
 }

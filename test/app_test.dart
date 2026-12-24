@@ -9,7 +9,7 @@ import 'package:waraqati/models/subject.dart';
 import 'package:waraqati/state/home_controller.dart';
 import 'package:waraqati/state/paper_editor.dart';
 import 'package:waraqati/state/papers_store.dart';
-import 'package:waraqati/styles/focus/print_style_screen.dart';
+import 'package:waraqati/styles/focus/paper_settings_screen.dart';
 
 Future<void> pumpApp(WidgetTester tester, {double textScale = 1}) async {
   tester.view.physicalSize = const Size(360, 740);
@@ -151,7 +151,7 @@ void main() {
       await tester.tap(find.byTooltip('إنهاء الكتابة'));
       await tester.pumpAndSettle();
     }
-    await tester.tap(find.byTooltip('معلومات الورقة'));
+    await tester.tap(find.byTooltip('إعدادات الورقة'));
     await tester.pumpAndSettle();
     expect(find.text('معلومات الورقة'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -338,7 +338,7 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
-  testWidgets('شاشة شكل الورقة بخط كبير', (tester) async {
+  testWidgets('إعدادات الورقة: كل الأقسام بخط كبير', (tester) async {
     final prefs = await SharedPreferences.getInstance();
     final store = PapersStore(prefs);
     final paper = (await store.create(
@@ -354,23 +354,47 @@ void main() {
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     await tester.pumpWidget(
-      MaterialApp(home: PrintStyleScreen(editor: editor)),
+      MaterialApp(
+        home: PaperSettingsScreen(editor: editor, onPreview: () {}),
+      ),
     );
-    await tester.tap(find.text('نوع الخط'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('أميري'));
-    await tester.pumpAndSettle();
+    Future<void> tap(String text) async {
+      await tester.ensureVisible(find.text(text).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(text).first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: text);
+    }
+
+    Future<void> write(String label, String value) async {
+      final field = find.widgetWithText(TextField, label);
+      await tester.ensureVisible(field);
+      await tester.enterText(field, value);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('الخط');
+    await tap('نوع الخط');
+    await tap('أميري');
     expect(paper.style.font, PrintFont.amiri);
-    await tester.ensureVisible(find.text('خيارات متقدمة'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('خيارات متقدمة'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('إطار حول الصفحة'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('إطار حول الصفحة'));
-    await tester.pumpAndSettle();
+    await tap('الترويسة');
+    await write('الجهة فوق اسم المدرسة', 'مديرية تربية البصرة');
+    await write('عنوان الامتحان وسط الترويسة', 'امتحان الشهر الأول');
+    await tap('التذييل');
+    await write('عبارة في آخر الورقة', 'مع تمنياتي لكم بالنجاح');
+    await tap('توقيع المدرّس والمدير');
+    await write('اسم المدير', 'علي حسن');
+    await tap('خيارات متقدمة');
+    await tap('إطار حول الصفحة');
+    await tap('معلومات الورقة');
+    await write('المدرسة', 'ثانوية البصرة');
+
+    expect(paper.heading, 'امتحان الشهر الأول');
+    expect(paper.school, 'ثانوية البصرة');
+    expect(paper.style.authority, 'مديرية تربية البصرة');
+    expect(paper.style.footerText, 'مع تمنياتي لكم بالنجاح');
+    expect(paper.style.principal, 'علي حسن');
     expect(paper.style.border, isTrue);
-    expect(tester.takeException(), isNull);
     editor.dispose();
     await tester.pump();
   });

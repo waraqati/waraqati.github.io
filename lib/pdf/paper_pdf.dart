@@ -217,6 +217,9 @@ class _PaperBuilder {
       if (_style.separators && number > 0) groups.add([_rule()]);
       groups.addAll(_question(question, number++));
     }
+    if (_style.footerText.trim().isNotEmpty) {
+      groups.add([_gap(0.9), ..._centered(_style.footerText, strong)]);
+    }
     if (_style.signatures) groups.add(_signatures());
     return groups;
   }
@@ -256,9 +259,10 @@ class _PaperBuilder {
       labels.english ? 'School principal' : 'مدير المدرسة',
       strong,
     );
-    final name = paper.teacher.trim().isEmpty
-        ? null
-        : layout.line(paper.teacher, body);
+    TextLine? named(String name) =>
+        name.trim().isEmpty ? null : layout.line(name, body);
+    final name = named(paper.teacher);
+    final principal = named(_style.principal);
     void centre(PdfGraphics canvas, TextLine line, double at, double top) =>
         _text(canvas, line, at - line.width / 2, top);
     const first = _width * 0.2;
@@ -271,6 +275,7 @@ class _PaperBuilder {
       }),
       _Band(size * 2.4, (canvas, top) {
         if (name != null) centre(canvas, name, first, top);
+        if (principal != null) centre(canvas, principal, last, top);
       }),
     ];
   }
@@ -280,8 +285,9 @@ class _PaperBuilder {
   List<_Band> _header() {
     final small = TextSpec(math.min(size, 13));
     final title = TextSpec(math.min(size + 3, 18), bold: true);
-    String field(String ar, String en, String value) =>
-        '${labels.english ? en : ar}: ${value.trim()}';
+    String field(String ar, String en, String value) => ar.isEmpty
+        ? value.trim()
+        : '${labels.english ? en : ar}: ${value.trim()}';
     final total = paper.questions.fold(0.0, (s, q) => s + (q.marks ?? 0));
     const side = _width * 0.36;
     List<TextLine> column(List<(String, String, String)> rows) => [
@@ -290,6 +296,7 @@ class _PaperBuilder {
           ...layout.lines(field(ar, en, value), small, side),
     ];
     final first = column([
+      ('', '', _style.authority),
       ('المدرسة', 'School', paper.school),
       ('المدرّس', 'Teacher', paper.teacher),
       ('الصف', 'Class', paper.grade),
@@ -299,7 +306,11 @@ class _PaperBuilder {
       ('الزمن', 'Time', paper.duration),
       if (total > 0) ('الدرجة', 'Marks', _digits(formatNumber(total))),
     ]);
-    final middle = layout.lines(labels.kind(paper.kind), title, _width * 0.26);
+    final middle = layout.lines(
+      paper.heading.trim().isEmpty ? labels.kind(paper.kind) : paper.heading,
+      title,
+      _width * 0.26,
+    );
     double height(List<TextLine> lines) =>
         lines.fold(0, (sum, l) => sum + l.height);
     final tallest = [first, middle, last].map(height).reduce(math.max);

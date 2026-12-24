@@ -16,7 +16,7 @@ import '../../pdf/pdf_fonts.dart';
 import '../../state/paper_editor.dart';
 import '../../widgets/centered_body.dart';
 import '../../widgets/notify.dart';
-import 'print_style_screen.dart';
+import 'paper_settings_screen.dart';
 
 /// معاينة الورقة كما ستُطبع، مع الطباعة والمشاركة.
 class PreviewScreen extends StatefulWidget {
@@ -113,13 +113,14 @@ class _PreviewScreenState extends State<PreviewScreen> {
   }
 
   Future<void> _openStyle() async {
-    final before = jsonEncode(_paper.style.toJson());
+    final before = jsonEncode(_paper.toJson()..remove('updatedAt'));
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => PrintStyleScreen(editor: widget.editor),
+        builder: (_) =>
+            PaperSettingsScreen(editor: widget.editor, open: PaperSection.font),
       ),
     );
-    if (mounted && jsonEncode(_paper.style.toJson()) != before) {
+    if (mounted && jsonEncode(_paper.toJson()..remove('updatedAt')) != before) {
       unawaited(_build());
     }
   }
@@ -314,7 +315,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               minTileHeight: 52,
-              title: const Text('شكل الورقة'),
+              title: const Text('إعدادات الورقة'),
               subtitle: Text(
                 printStyleSummary(_paper.style),
                 maxLines: 1,
