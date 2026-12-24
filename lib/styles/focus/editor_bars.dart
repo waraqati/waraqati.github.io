@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
+import '../../math/equations.dart';
 import '../../models/exam.dart';
 import '../../models/exam_labels.dart';
 import '../../state/paper_editor.dart';
 import '../../widgets/pickers.dart';
 import 'branch_sheet.dart';
+import 'equation_flow.dart';
 import 'subject_look.dart';
 import 'typing_bar.dart';
 
@@ -161,14 +163,20 @@ class _InsertBar extends StatelessWidget {
   final PaperEditor editor;
 
   Future<void> _more(BuildContext context) async {
-    final type = await pickOne<BranchType?>(
+    // المواد التي لا تحتاج المعادلات عادةً تجدها هنا.
+    const equation = 'equation';
+    final value = await pickOne<Object>(
       context,
-      title: 'إضافة فرع',
-      values: kBasicTypes,
-      label: (t) => t?.label ?? '',
-      current: null,
+      title: 'إضافة',
+      values: [...kBasicTypes, if (!editor.paper.subject.usesMath) equation],
+      label: (v) => v is BranchType ? v.label : 'معادلة رياضية',
+      current: '',
     );
-    if (type != null) editor.insertBranch(type);
+    if (value is BranchType) {
+      editor.insertBranch(value);
+    } else if (value == equation && context.mounted) {
+      await insertEquation(context, editor);
+    }
   }
 
   @override
@@ -182,6 +190,13 @@ class _InsertBar extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: Row(
             children: [
+              if (editor.paper.subject.usesMath)
+                _InsertButton(
+                  color: const Color(0xFF93CBFF),
+                  icon: Icons.functions,
+                  label: 'معادلة',
+                  onTap: () => insertEquation(context, editor),
+                ),
               _InsertButton(
                 color: const Color(0xFFFFC02E),
                 icon: Icons.checklist_rtl,

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 
+import '../math/equations.dart';
 import '../models/exam.dart';
 import '../models/rich_text.dart';
 import 'papers_store.dart';
@@ -109,6 +110,34 @@ class PaperEditor extends ChangeNotifier {
     _endTyping();
     field.commit(value.text);
     _endTyping();
+  }
+
+  /// يكتب [text] في حقل فقد المؤشر، ثم يعيده إليه.
+  void commitTo(ActiveField field, String text) {
+    _endTyping();
+    focusRequest = field.id;
+    field.commit(text);
+    _endTyping();
+  }
+
+  void setItemText(String itemId, String text) {
+    final found = findItem(itemId);
+    if (found == null) return;
+    edit(() {
+      found.$1.items[found.$2].text = text;
+      focusRequest = itemId;
+    });
+  }
+
+  /// المعادلة الملاصقة للمؤشر أو المحددة في الحقل النشط.
+  (int, int, String)? get equationAtCaret {
+    final value = active?.text.value;
+    if (value == null || !value.selection.isValid) return null;
+    final selection = value.selection;
+    for (final e in equationsIn(value.text)) {
+      if (selection.start <= e.$2 && selection.end >= e.$1) return e;
+    }
+    return null;
   }
 
   /// ينسّق التحديد، أو نص الحقل كله إن لم يوجد تحديد.

@@ -4,6 +4,11 @@
 /// حرف، والتعديل يغيّر أنماط الحروف ثم يكتب العلامات من جديد، فلا تتشابك.
 library;
 
+import '../math/equations.dart';
+
+/// يحل محل المعادلة في النص الظاهر، حرفاً واحداً لا ينقسم.
+const String equationMark = '\uFFFC';
+
 class RichStyle {
   const RichStyle({
     this.bold = false,
@@ -63,11 +68,14 @@ final RegExp _token = RegExp(
 class RichParse {
   RichParse(this.raw)
     : isMarker = List.filled(raw.length, false),
-      styles = List.filled(raw.length, RichStyle.plain) {
+      styles = List.filled(raw.length, RichStyle.plain),
+      equations = equationsIn(raw) {
     final open = <Match>[];
     Match? bold;
     Match? underline;
     for (final token in _token.allMatches(raw)) {
+      // ما داخل المعادلة ليس تنسيقاً.
+      if (equationAt(token.start) != null) continue;
       final text = token[0]!;
       if (text == '\n') {
         // الغامق والخط تحته لا يعبران السطر.
@@ -109,6 +117,14 @@ class RichParse {
   final String raw;
   final List<bool> isMarker;
   final List<RichStyle> styles;
+  final List<(int start, int end, String source)> equations;
+
+  (int, int, String)? equationAt(int offset) {
+    for (final e in equations) {
+      if (offset >= e.$1 && offset < e.$2) return e;
+    }
+    return null;
+  }
 
   void _apply(Match from, Match to, RichStyle Function(RichStyle) change) {
     for (final m in [from, to]) {
@@ -119,25 +135,32 @@ class RichParse {
     }
   }
 
-  /// مقاطع النص الظاهر، بلا علامات.
+  /// مقاطع النص الظاهر، بلا علامات. كل معادلة تظهر [equationMark] واحدة،
+  /// بترتيب [equations].
   List<(String text, RichStyle style)> get runs {
     final out = <(String, RichStyle)>[];
     final run = StringBuffer();
     var style = RichStyle.plain;
     for (var i = 0; i < raw.length; i++) {
       if (isMarker[i]) continue;
+      final equation = equationAt(i);
+      if (equation != null && i > equation.$1) continue;
       if (styles[i] != style && run.isNotEmpty) {
         out.add((run.toString(), style));
         run.clear();
       }
       style = styles[i];
-      run.write(raw[i]);
+      run.write(equation == null ? raw[i] : equationMark);
     }
     if (run.isNotEmpty) out.add((run.toString(), style));
     return out;
   }
 
-  String get plain => runs.map((r) => r.$1).join();
+  /// النص بلا علامات، والمعادلات بنصها الكامل.
+  String get plain => [
+    for (var i = 0; i < raw.length; i++)
+      if (!isMarker[i]) raw[i],
+  ].join();
 }
 
 /// نتيجة تنسيق: النص الجديد ومكان التحديد فيه.
@@ -153,6 +176,11 @@ Iterable<RichStyle> selectedStyles(String raw, int start, int end) sync* {
 }
 
 (int, int) _range(RichParse parse, int start, int end) {
+  // المعادلة لا تنقسم.
+  for (final (from, to, _) in parse.equations) {
+    if (start > from && start < to) start = from;
+    if (end > from && end < to) end = to;
+  }
   if (start < 0 || end <= start) return (0, parse.raw.length);
   // تحديد لا يضم إلا علامات أو مسافات يُعامل كأنه بلا تحديد.
   for (var i = start; i < end; i++) {

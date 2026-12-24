@@ -7,7 +7,13 @@ import '../models/print_style.dart';
 
 /// ملفات الخطوط كما تُقرأ من الحزمة. تُحمّل مرة واحدة.
 class PdfFontFiles {
-  PdfFontFiles._(this._regular, this._bold, this._symbols, this._marks);
+  PdfFontFiles._(
+    this._regular,
+    this._bold,
+    this._symbols,
+    this._math,
+    this._marks,
+  );
 
   static final Map<PrintFont, Future<PdfFontFiles>> _loading = {};
 
@@ -33,6 +39,7 @@ class PdfFontFiles {
       await font('$family-400'),
       await font('$family-700'),
       await font('Symbols'),
+      await rootBundle.load('assets/math/WaraqatiMath.ttf'),
       [await marks('$family-400'), await marks('$family-700')],
     );
   }
@@ -40,12 +47,14 @@ class PdfFontFiles {
   final ByteData _regular;
   final ByteData _bold;
   final ByteData _symbols;
+  final ByteData _math;
   final List<MarkAnchors> _marks;
 
   PdfFonts attach(PdfDocument document) => PdfFonts(
     FontFace(PdfTtfFont(document, _regular), _marks[0]),
     FontFace(PdfTtfFont(document, _bold), _marks[1]),
     FontFace(PdfTtfFont(document, _symbols), null),
+    FontFace(PdfTtfFont(document, _math), null),
   );
 }
 
@@ -59,11 +68,12 @@ class FontFace {
 }
 
 class PdfFonts {
-  PdfFonts(this.regular, this.bold, this.symbols);
+  PdfFonts(this.regular, this.bold, this.symbols, this.math);
 
   final FontFace regular;
   final FontFace bold;
   final FontFace symbols;
+  final FontFace math;
 
   /// رموز لا يملكها أي خط، لننبّه المدرس إليها.
   final Set<int> missing = {};

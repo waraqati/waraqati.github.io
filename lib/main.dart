@@ -29,6 +29,11 @@ Future<void> main() async {
       yield LicenseEntryWithLineBreaks([name], text);
     }
   });
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const [
+      'STIX Two Math',
+    ], await rootBundle.loadString('assets/math/OFL.txt'));
+  });
   final prefs = await SharedPreferences.getInstance();
   runApp(WaraqatiRoot(prefs: prefs));
 }

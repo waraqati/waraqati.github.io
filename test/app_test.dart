@@ -6,6 +6,7 @@ import 'package:waraqati/app/app.dart';
 import 'package:waraqati/models/exam.dart';
 import 'package:waraqati/models/print_style.dart';
 import 'package:waraqati/models/subject.dart';
+import 'package:waraqati/screens/equation_screen.dart';
 import 'package:waraqati/state/home_controller.dart';
 import 'package:waraqati/state/paper_editor.dart';
 import 'package:waraqati/state/papers_store.dart';
@@ -398,4 +399,94 @@ void main() {
     editor.dispose();
     await tester.pump();
   });
+
+  testWidgets('زر المعادلة حسب المادة، والإدراج والتعديل', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    await pumpApp(tester);
+    await tester.tap(find.text('العربي'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ابدأ الورقة'));
+    await tester.pumpAndSettle();
+    expect(find.text('معادلة'), findsNothing);
+    await tester.tap(find.text('المزيد'));
+    await tester.pumpAndSettle();
+    expect(find.text('معادلة رياضية'), findsOneWidget);
+    await tester.tapAt(const Offset(180, 20));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('الفيزياء'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ابدأ الورقة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'السرعة');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إدراج معادلة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'v = {d|t}');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('إدراج'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+
+    String saved() =>
+        PapersStore(prefs)
+            .list(sort: PaperSort.newest)
+            .first
+            .questions
+            .first
+            .branches
+            .first
+            .items
+            .first
+            .text;
+    expect(saved(), 'السرعة ⟦v = {d|t}⟧');
+    expect(tester.takeException(), isNull);
+
+    // المؤشر بجانب المعادلة، فالزر يصير للتعديل.
+    await tester.tap(find.byTooltip('تعديل المعادلة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'a = {v|t}');
+    await tester.tap(find.text('تم'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    expect(saved(), 'السرعة ⟦a = {v|t}⟧');
+    expect(find.text('معاينة'), findsOneWidget);
+  });
+
+  testWidgets('شاشة المعادلة بخط كبير وشاشة ضيقة مع الكيبورد', (tester) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await tester.pumpWidget(
+      const MaterialApp(home: EquationScreen(subject: Subject.chemistry)),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('أزرار الرموز لا تحدد النص ولا تمسحه', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: EquationScreen(subject: Subject.physics)),
+    );
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(find.byType(TextField));
+    await tester.tap(find.text('قوانين الفيزياء'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('أساسي'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('كسر'));
+    await tester.pumpAndSettle();
+    expect(field.focusNode!.hasFocus, isTrue);
+    expect(field.controller!.text, '{|}');
+    expect(
+      field.controller!.selection,
+      const TextSelection.collapsed(offset: 1),
+    );
+  }, variant: TargetPlatformVariant.all());
 }

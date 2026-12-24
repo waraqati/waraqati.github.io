@@ -82,6 +82,7 @@ class _BoundFieldState extends State<BoundField> {
     controller: _text,
     focusNode: _focus,
     onChanged: widget.onChanged,
+    inputFormatters: widget.rich ? const [WholeEquationFormatter()] : null,
     decoration: widget.decoration,
     style: widget.style,
     textDirection: widget.textDirection,

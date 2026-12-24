@@ -289,7 +289,7 @@ class _PaperBuilder {
         ? value.trim()
         : '${labels.english ? en : ar}: ${value.trim()}';
     final total = paper.questions.fold(0.0, (s, q) => s + (q.marks ?? 0));
-    const side = _width * 0.36;
+    const side = _width * 0.33;
     List<TextLine> column(List<(String, String, String)> rows) => [
       for (final (ar, en, value) in rows)
         if (value.trim().isNotEmpty)
@@ -309,7 +309,7 @@ class _PaperBuilder {
     final middle = layout.lines(
       paper.heading.trim().isEmpty ? labels.kind(paper.kind) : paper.heading,
       title,
-      _width * 0.26,
+      _width * 0.32,
     );
     double height(List<TextLine> lines) =>
         lines.fold(0, (sum, l) => sum + l.height);
@@ -585,7 +585,7 @@ class _PaperBuilder {
         ? null
         : layout.line(marker, TextSpec(spec.size, bold: true));
     final start = mark != null || hang
-        ? math.max(_hang, (mark?.width ?? 0) + size * 0.4)
+        ? math.max(_hang, (mark?.width ?? 0) + 4 + size * 0.4)
         : 4.0;
     final tail = end == null ? null : layout.line(end, spec);
     final lines = layout.lines(

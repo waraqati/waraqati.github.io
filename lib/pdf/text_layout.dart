@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:pdf/pdf.dart';
 
+import '../math/math_layout.dart';
 import '../models/rich_text.dart';
 import 'arabic_shaper.dart';
 import 'pdf_fonts.dart';
@@ -43,7 +44,14 @@ class _Piece {
 
 /// سطر جاهز للرسم.
 class TextLine {
-  TextLine._(this.height, this.baseline, this.width, this._pieces, this._rules);
+  TextLine._(
+    this.height,
+    this.baseline,
+    this.width,
+    this._pieces,
+    this._rules, [
+    this._formulas = const [],
+  ]);
 
   final double height;
 
@@ -54,6 +62,7 @@ class TextLine {
 
   /// خطوط تحت النص: البداية والنهاية والنمط.
   final List<(double, double, _Ink)> _rules;
+  final List<_Formula> _formulas;
 
   /// [left] و[baseline] بإحداثيات PDF.
   void draw(PdfGraphics canvas, double left, double baseline) {
@@ -80,7 +89,71 @@ class TextLine {
           baseline + piece.y,
         );
     }
+    for (final formula in _formulas) {
+      formula.draw(canvas, left, baseline);
+    }
   }
+}
+
+/// معادلة موضوعة في سطر.
+class _Formula {
+  _Formula(this.box, this.x, this.color, this.layout);
+
+  final MathBox box;
+  final double x;
+  final PdfColor color;
+  final TextLayout layout;
+
+  void draw(PdfGraphics canvas, double left, double baseline) {
+    for (final op in box.at(left + x, baseline)) {
+      switch (op) {
+        case MathText(:final words) when words:
+          layout
+              .colored(color)
+              .line(op.text, TextSpec(op.size))
+              .draw(canvas, op.x, op.y);
+        case MathText():
+          canvas
+            ..setFillColor(color)
+            ..drawString(
+              layout.fonts.math.font,
+              op.size,
+              layout.mathText(op.text),
+              op.x,
+              op.y,
+            );
+        case MathStroke():
+          canvas
+            ..setStrokeColor(color)
+            ..setLineWidth(op.width)
+            ..setLineJoin(PdfLineJoin.round)
+            ..moveTo(op.points.first.$1, op.points.first.$2);
+          for (final (x, y) in op.points.skip(1)) {
+            canvas.lineTo(x, y);
+          }
+          canvas.strokePath();
+      }
+    }
+  }
+}
+
+class _PdfMeasure implements MathMeasure {
+  _PdfMeasure(this.layout);
+
+  final TextLayout layout;
+
+  @override
+  double symbols(String text, double size) {
+    var width = 0.0;
+    for (final rune in layout.mathText(text).runes) {
+      width += layout.fonts.math.advance(rune);
+    }
+    return width * size;
+  }
+
+  @override
+  double words(String text, double size) =>
+      layout.line(text, TextSpec(size)).width;
 }
 
 class TextLayout {
@@ -102,11 +175,28 @@ class TextLayout {
   /// نسبة التصغير التلقائي، لتصغر الأحجام الخاصة مع بقية الورقة.
   final double scale;
 
+  late final MathLayout _math = MathLayout(_PdfMeasure(this));
+
+  TextLayout colored(PdfColor color) =>
+      TextLayout(fonts, rtl: true, scale: scale, color: color);
+
+  /// يستبدل ما لا يملكه خط المعادلات، ويسجّله لتنبيه المدرس.
+  String mathText(String text) => String.fromCharCodes([
+    for (final rune in text.runes)
+      if (fonts.math.font.isRuneSupported(rune)) rune else _unknown(rune),
+  ]);
+
+  int _unknown(int rune) {
+    fonts.missing.add(rune);
+    return 0x3F;
+  }
+
   /// يقسم النص المنسّق إلى أسطر لا تتجاوز [maxWidth].
   List<TextLine> lines(String rich, TextSpec spec, double maxWidth) {
     final inks = <_Ink>[];
     final paragraphs = <List<(String, int)>>[[]];
-    for (final (text, style) in RichParse(rich.trim()).runs) {
+    final parse = RichParse(rich.trim());
+    for (final (text, style) in parse.runs) {
       inks.add(
         _Ink(
           style.size == null ? spec.size : style.size! * scale,
@@ -123,27 +213,44 @@ class TextLayout {
         paragraphs.last.add((parts[i], inks.length - 1));
       }
     }
-    return [
-      for (final runs in paragraphs) ..._paragraph(runs, inks, spec, maxWidth),
-    ];
+    final equations = [for (final e in parse.equations) e.$3];
+    var used = 0;
+    final out = <TextLine>[];
+    for (final runs in paragraphs) {
+      final clusters = shape(runs);
+      final boxes = <int, MathBox>{};
+      for (final c in clusters) {
+        if (c.original != equationMark.codeUnitAt(0) ||
+            used >= equations.length) {
+          continue;
+        }
+        c.equation = used;
+        boxes[used] = _math.equation(equations[used], inks[c.style].size);
+        used++;
+      }
+      out.addAll(_paragraph(clusters, boxes, inks, spec, maxWidth));
+    }
+    return out;
   }
 
   TextLine line(String rich, TextSpec spec) =>
       lines(rich.replaceAll('\n', ' '), spec, double.infinity).first;
 
-  double _advance(Cluster c, List<_Ink> inks) {
+  double _advance(Cluster c, List<_Ink> inks, Map<int, MathBox> boxes) {
+    final box = boxes[c.equation];
+    if (box != null) return box.width;
     final rune = displayRune(c);
     final ink = inks[c.style];
     return fonts.faceFor(rune, bold: ink.bold).advance(rune) * ink.size;
   }
 
   List<TextLine> _paragraph(
-    List<(String, int)> runs,
+    List<Cluster> all,
+    Map<int, MathBox> boxes,
     List<_Ink> inks,
     TextSpec spec,
     double maxWidth,
   ) {
-    final all = shape(runs);
     resolveDirections(all, rtl: rtl);
     final out = <TextLine>[];
     var start = 0;
@@ -155,7 +262,7 @@ class TextLayout {
       var end = start;
       int? space;
       while (end < all.length) {
-        width += _advance(all[end], inks);
+        width += _advance(all[end], inks, boxes);
         if (width > maxWidth && !all[end].isSpace && end > start) break;
         if (all[end].isSpace) space = end;
         end++;
@@ -166,7 +273,7 @@ class TextLayout {
       while (last > start && all[last - 1].isSpace) {
         last--;
       }
-      out.add(_build(all.sublist(start, last), inks));
+      out.add(_build(all.sublist(start, last), inks, boxes));
       start = end;
       while (start < all.length && all[start].isSpace) {
         start++;
@@ -185,7 +292,14 @@ class TextLayout {
         : out;
   }
 
-  TextLine _build(List<Cluster> logical, List<_Ink> inks) {
+  TextLine _build(
+    List<Cluster> logical,
+    List<_Ink> inks,
+    Map<int, MathBox> boxes,
+  ) {
+    final formulas = <_Formula>[];
+    var up = 0.0;
+    var down = 0.0;
     final pieces = <_Piece>[];
     final marks = <_Piece>[];
     final rules = <(double, double, _Ink)>[];
@@ -206,6 +320,20 @@ class TextLayout {
 
     for (final c in visualOrder(logical)) {
       final ink = inks[c.style];
+      final box = boxes[c.equation];
+      if (box != null) {
+        flush();
+        face = null;
+        style = -1;
+        formulas.add(_Formula(box, x, ink.color, this));
+        if (ink.underline) rules.add((x, x + box.width, ink));
+        tallest = math.max(tallest, ink.size);
+        up = math.max(up, box.up + ink.size * 0.18);
+        down = math.max(down, box.down + ink.size * 0.18);
+        x += box.width;
+        runStart = x;
+        continue;
+      }
       final rune = displayRune(c);
       final next = fonts.faceFor(rune, bold: ink.bold);
       if (!identical(next, face) || c.style != style) {
@@ -235,9 +363,14 @@ class TextLayout {
       x += advance * ink.size;
     }
     flush();
-    return TextLine._(tallest * _heightFactor, tallest * _baselineFactor, x, [
-      ...pieces,
-      ...marks,
-    ], rules);
+    final baseline = math.max(tallest * _baselineFactor, up);
+    return TextLine._(
+      baseline + math.max(tallest * (_heightFactor - _baselineFactor), down),
+      baseline,
+      x,
+      [...pieces, ...marks],
+      rules,
+      formulas,
+    );
   }
 }

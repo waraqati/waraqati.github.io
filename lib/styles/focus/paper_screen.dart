@@ -229,7 +229,7 @@ class _TopBar extends StatelessWidget {
       tooltip: tip,
       color: look.onColor,
       disabledColor: look.onColor.withValues(alpha: 0.35),
-      constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
+      constraints: const BoxConstraints(minWidth: 40, minHeight: 48),
       onPressed: onTap,
       icon: Icon(icon),
     );
@@ -294,19 +294,20 @@ class _TopBar extends StatelessWidget {
             ),
           ),
           travel(Icons.undo, 'تراجع', editor.canUndo ? editor.undo : null),
-          travel(Icons.redo, 'إعادة', editor.canRedo ? editor.redo : null),
-          IconButton.filled(
-            tooltip: 'معاينة وطباعة',
-            style: IconButton.styleFrom(
-              fixedSize: const Size.square(48),
-              backgroundColor: look.onColor,
-              foregroundColor: light ? look.color : Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+          // يظهر عند الحاجة فقط، ليبقى مكان لاسم الورقة.
+          if (editor.canRedo) travel(Icons.redo, 'إعادة', editor.redo),
+          Tooltip(
+            message: 'معاينة وطباعة',
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                backgroundColor: look.onColor,
+                foregroundColor: light ? look.color : Colors.white,
               ),
+              onPressed: onPreview,
+              child: const Text('معاينة', maxLines: 1),
             ),
-            onPressed: onPreview,
-            icon: const Icon(Icons.print_outlined),
           ),
           const SizedBox(width: 12),
         ],

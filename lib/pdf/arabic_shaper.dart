@@ -20,6 +20,9 @@ class Cluster {
   /// التشكيل، ومع كل علامة رقم الجزء في «لا» (0 للام و1 للألف).
   final List<(int mark, int component)> marks = [];
 
+  /// رقم المعادلة إن كان الحرف مكان معادلة.
+  int? equation;
+
   bool get isSpace => original == 0x20 || original == 0x09;
 }
 
@@ -150,6 +153,8 @@ _Dir _classOf(int r) {
       (r >= 0xFE70 && r <= 0xFEFE)) {
     return _Dir.r;
   }
+  // المعادلة كتلة من اليسار.
+  if (r == 0xFFFC) return _Dir.l;
   if ((r >= 0x41 && r <= 0x5A) ||
       (r >= 0x61 && r <= 0x7A) ||
       (r >= 0xC0 && r <= 0x24F && r != 0xD7 && r != 0xF7) ||

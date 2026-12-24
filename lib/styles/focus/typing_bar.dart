@@ -2,10 +2,12 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
+import '../../math/equations.dart';
 import '../../models/exam.dart';
 import '../../models/exam_labels.dart';
 import '../../models/rich_text.dart';
 import '../../state/paper_editor.dart';
+import 'equation_flow.dart';
 
 enum _Panel { none, format, more }
 
@@ -109,6 +111,15 @@ class _TypingBarState extends State<TypingBar> {
               tip: 'إضافة فراغ',
               onTap: _insertBlank,
               child: const _ToolText('فراغ', size: 14),
+            ),
+          if (_editor.paper.subject.usesMath || _editor.equationAtCaret != null)
+            _Tool(
+              tip: _editor.equationAtCaret == null
+                  ? 'إدراج معادلة'
+                  : 'تعديل المعادلة',
+              selected: _editor.equationAtCaret != null,
+              onTap: () => insertEquation(context, _editor),
+              child: const _ToolText('√x', ltr: true),
             ),
           _Tool(
             tip: 'الحجم واللون',
@@ -286,6 +297,12 @@ class _TypingBarState extends State<TypingBar> {
             'نقل لأسفل',
             i < branch.items.length - 1 ? () => _editor.moveItem(id, 1) : null,
           ),
+          if (!_editor.paper.subject.usesMath)
+            action(
+              Icons.functions,
+              'معادلة',
+              () => insertEquation(context, _editor),
+            ),
           action(
             Icons.delete_outline,
             'حذف الفقرة',
@@ -401,8 +418,10 @@ class _ToolText extends StatelessWidget {
     this.size = 18,
     this.weight = FontWeight.w600,
     this.underline = false,
+    this.ltr = false,
   });
 
+  final bool ltr;
   final String text;
   final double size;
   final FontWeight weight;
@@ -413,6 +432,7 @@ class _ToolText extends StatelessWidget {
     fit: BoxFit.scaleDown,
     child: Text(
       text,
+      textDirection: ltr ? TextDirection.ltr : null,
       style: TextStyle(
         fontSize: size,
         fontWeight: weight,

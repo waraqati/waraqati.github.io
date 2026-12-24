@@ -25,7 +25,11 @@ flutter:
   assets:
     - assets/fonts/Alexandria-OFL.txt
     - assets/pdf/
+    - assets/math/
   fonts:
+    - family: WaraqatiMath
+      fonts:
+        - asset: assets/math/WaraqatiMath.ttf
     - family: Alexandria
       fonts:
         - asset: assets/fonts/Alexandria-400.ttf
