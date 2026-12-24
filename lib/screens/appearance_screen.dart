@@ -5,6 +5,7 @@ import '../app/appearance.dart';
 import '../app/theme.dart';
 import '../models/subject.dart';
 import '../styles/focus/subject_look.dart';
+import '../styles/ui_style.dart';
 import '../widgets/centered_body.dart';
 
 /// مظهر التطبيق. كل اختيار يظهر على الشاشة فوراً ويُحفظ.
@@ -23,6 +24,50 @@ class AppearanceScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const _Title('طريقة الكتابة'),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final style in UiStyle.values) ...[
+                        if (style.index > 0) const SizedBox(width: 12),
+                        Expanded(
+                          child: _Option(
+                            selected: look.style == style,
+                            onTap: () => look.style = style,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  style == UiStyle.focus
+                                      ? Icons.view_agenda_outlined
+                                      : Icons.description_outlined,
+                                  size: 30,
+                                  color: AppColors.primary,
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  style.label,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  style.note,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
                 const _Title('الألوان'),
                 IntrinsicHeight(
                   child: Row(

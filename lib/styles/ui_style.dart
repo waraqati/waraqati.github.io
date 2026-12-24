@@ -1,13 +1,10 @@
-import 'package:material_ui/material_ui.dart';
-
-import 'focus/focus_home.dart';
-
-/// أنماط الواجهة. كل نمط يملك شاشاته في مجلده، والبيانات والتصدير مشتركة.
-/// نمط «الورقة» يُضاف هنا بعد مرحلة PDF، ومعه خيار التبديل في الإعدادات.
+/// طريقة الكتابة. البيانات والتصدير وشريط الأدوات مشتركة بينهما.
+/// أسماء القيم تُحفظ على الجهاز، فلا تُغيَّر.
 enum UiStyle {
-  focus;
+  focus('التركيز', 'سؤال واحد في كل مرة'),
+  paper('الورقة', 'تكتب على الورقة نفسها');
 
-  Widget get home => switch (this) {
-    UiStyle.focus => const FocusHome(),
-  };
+  const UiStyle(this.label, this.note);
+  final String label;
+  final String note;
 }

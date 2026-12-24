@@ -579,7 +579,7 @@ void main() {
     await pumpApp(tester);
     await tester.tap(find.byTooltip('الإعدادات'));
     await tester.pumpAndSettle();
-    expect(find.text('ملوّن، فاتح، خط عادي'), findsOneWidget);
+    expect(find.text('نمط التركيز، ملوّن، فاتح، خط عادي'), findsOneWidget);
     await tester.tap(find.text('مظهر التطبيق'));
     await tester.pumpAndSettle();
     Future<void> pick(String text) async {
@@ -603,7 +603,10 @@ void main() {
     );
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    expect(find.text('هادئ عنابي، ليلي، خط كبير جداً'), findsOneWidget);
+    expect(
+      find.textContaining('هادئ عنابي، ليلي، خط كبير جداً'),
+      findsOneWidget,
+    );
     // الشاشة التي كانت مفتوحة خلفها تغيّرت أيضاً.
     final title = tester.widget<ListTile>(find.byType(ListTile).first);
     expect((title.leading! as Icon).color, AppColors.palette.primary);

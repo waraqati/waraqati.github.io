@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 import 'package:pdf/pdf.dart';
 
@@ -15,7 +16,11 @@ class PaperPdf {
     required this.pages,
     required this.fontSize,
     required this.missing,
+    this.spots = const [],
   });
+
+  /// مواضع النصوص على الصفحات، لنمط الورقة.
+  final List<PaperSpot> spots;
 
   final Uint8List bytes;
   final int pages;
@@ -27,18 +32,59 @@ class PaperPdf {
   final Set<String> missing;
 }
 
+/// مكان نص على الصفحة. الأبعاد نسبة من عرض الصفحة وارتفاعها.
+class PaperSpot {
+  const PaperSpot(this.page, this.id, this.area);
+
+  static const String header = 'header';
+  static const String footer = 'footer';
+  static String title(ExamQuestion q) => '${q.id}.title';
+  static String prompt(Branch b) => '${b.id}.prompt';
+  static String words(Branch b) => '${b.id}.words';
+  static String option(Question item, int i) => '${item.id}.option$i';
+
+  final int page;
+
+  /// معرّف الفقرة نفسها، أو ما تعطيه الدوال أعلاه.
+  final String id;
+  final Rect area;
+}
+
 /// يخرج الورقة بصيغة PDF بحجم A4.
-Future<PaperPdf> buildPaperPdf(ExamDraft paper, PdfFontFiles files) async {
+///
+/// [draft] للشاشة لا للطباعة: يُظهر الأماكن الفارغة بنص رمادي ليُكتب فيها.
+Future<PaperPdf> buildPaperPdf(
+  ExamDraft paper,
+  PdfFontFiles files, {
+  bool draft = false,
+}) async {
   final document = PdfDocument();
   final fonts = files.attach(document);
-  final (size, pages) = _fit(paper, fonts);
+  final (size, pages) = _fit(paper, fonts, draft: draft);
   PdfInfo(document, title: paper.displayTitle, creator: 'ورقتي');
+  final spots = <PaperSpot>[];
   for (var i = 0; i < pages.length; i++) {
     final page = PdfPage(document, pageFormat: PdfPageFormat.a4);
     final canvas = page.getGraphics();
     var top = PdfPageFormat.a4.height - _margin;
     for (final band in pages[i]) {
       band.paint?.call(canvas, top);
+      for (final (id, left, width) in band.spots) {
+        const sheet = PdfPageFormat.a4;
+        final area = Rect.fromLTWH(
+          left / sheet.width,
+          1 - top / sheet.height,
+          width / sheet.width,
+          band.height / sheet.height,
+        );
+        // أسطر النص الواحد مكان واحد.
+        final last = spots.lastOrNull;
+        if (last != null && last.page == i && last.id == id) {
+          spots.last = PaperSpot(i, id, last.area.expandToInclude(area));
+        } else {
+          spots.add(PaperSpot(i, id, area));
+        }
+      }
       top -= band.height;
     }
     if (paper.style.border) {
@@ -72,6 +118,7 @@ Future<PaperPdf> buildPaperPdf(ExamDraft paper, PdfFontFiles files) async {
     bytes: await document.save(),
     pages: pages.length,
     fontSize: size,
+    spots: spots,
     missing: {for (final rune in fonts.missing) String.fromCharCode(rune)},
   );
 }
@@ -81,9 +128,13 @@ const double _margin = 34;
 /// أكبر خط يعطي أقل عدد صفحات، بين حجم المدرس والحد الأدنى.
 ///
 /// إن لم تتسع الورقة في صفحة حتى بأصغر خط، فلا فائدة من تصغير لا يوفّر صفحة.
-(double, List<List<_Band>>) _fit(ExamDraft paper, PdfFonts fonts) {
+(double, List<List<_Band>>) _fit(
+  ExamDraft paper,
+  PdfFonts fonts, {
+  required bool draft,
+}) {
   List<List<_Band>> at(double size) =>
-      _paginate(_PaperBuilder(paper, fonts, size).build());
+      _paginate(_PaperBuilder(paper, fonts, size, draft: draft).build());
   final wanted = at(paper.fontSize);
   if (!paper.onePage || wanted.length == 1) return (paper.fontSize, wanted);
   final least = math.min(paper.style.minFontSize, paper.fontSize);
@@ -97,7 +148,10 @@ const double _margin = 34;
 
 /// شريط أفقي لا ينقسم بين صفحتين.
 class _Band {
-  _Band(this.height, [this.paint]);
+  _Band(this.height, [this.paint, this.spots = const []]);
+
+  /// النصوص القابلة للتعديل فيه: المعرّف والبداية من اليسار والعرض.
+  final List<(String, double, double)> spots;
 
   final double height;
   final void Function(PdfGraphics canvas, double top)? paint;
@@ -136,7 +190,7 @@ List<List<_Band>> _paginate(List<List<_Band>> groups) {
 }
 
 class _PaperBuilder {
-  _PaperBuilder(this.paper, PdfFonts fonts, this.size)
+  _PaperBuilder(this.paper, PdfFonts fonts, this.size, {required this.draft})
     : labels = ExamLabels.of(paper),
       layout = TextLayout(
         fonts,
@@ -149,6 +203,20 @@ class _PaperBuilder {
   static PdfColor _ink(PrintStyle style) => style.color == null
       ? PdfColors.black
       : PdfColor.fromInt(0xFF000000 | style.color!);
+
+  final bool draft;
+
+  /// نص رمادي مكان الفارغ أثناء الكتابة. فارغ عند الطباعة.
+  String _hint(String ar, String en) =>
+      draft ? '[[#8A9691:${labels.english ? en : ar}]]' : '';
+
+  static List<(String, double, double)> _whole(String? id) =>
+      id == null ? const [] : [(id, _margin, _width)];
+
+  /// يجعل الأشرطة كلها مكاناً واحداً.
+  static List<_Band> _tagged(String id, List<_Band> bands) => [
+    for (final b in bands) _Band(b.height, b.paint, _whole(id)),
+  ];
 
   final ExamDraft paper;
   final ExamLabels labels;
@@ -209,16 +277,19 @@ class _PaperBuilder {
   List<List<_Band>> build() {
     final groups = <List<_Band>>[
       if (_style.basmala) _basmala(),
-      if (_style.header) _header(),
+      if (_style.header) _tagged(PaperSpot.header, _header()),
     ];
     var number = 0;
     for (final question in paper.questions) {
-      if (question.isBlank) continue;
+      if (question.isBlank && !draft) continue;
       if (_style.separators && number > 0) groups.add([_rule()]);
       groups.addAll(_question(question, number++));
     }
     if (_style.footerText.trim().isNotEmpty) {
-      groups.add([_gap(0.9), ..._centered(_style.footerText, strong)]);
+      groups.add([
+        _gap(0.9),
+        ..._tagged(PaperSpot.footer, _centered(_style.footerText, strong)),
+      ]);
     }
     if (_style.signatures) groups.add(_signatures());
     return groups;
@@ -371,23 +442,32 @@ class _PaperBuilder {
   // ---- الأسئلة ----
 
   List<List<_Band>> _question(ExamQuestion question, int number) {
-    final branches = question.branches.where((b) => !b.isBlank).toList();
+    final branches = question.branches
+        .where((b) => draft || !b.isBlank)
+        .toList();
     final single = branches.length <= 1 ? branches.firstOrNull : null;
     var title = question.title.trim();
-    var usedFirstText = false;
+    var titleId = PaperSpot.title(question);
+    Question? usedItem;
     var usedPrompt = false;
     // الفروع الفارغة لا تُطبع، فلا تغيّر شكل السؤال الحر.
     final free = branches.every((b) => b.type == BranchType.free);
     if (free && (title.isEmpty || question.isFree)) {
       // السؤال الحر: نصه الأول هو العنوان ولا يتكرر تحته.
-      title =
-          single?.items
-              .map((q) => q.text.trim())
-              .firstWhere((t) => t.isNotEmpty, orElse: () => '') ??
-          '';
-      usedFirstText = title.isNotEmpty;
+      final items = single?.items ?? const <Question>[];
+      usedItem =
+          items.where((q) => q.text.trim().isNotEmpty).firstOrNull ??
+          (draft ? items.firstOrNull : null);
+      if (usedItem != null) {
+        title = usedItem.text.trim();
+        titleId = usedItem.id;
+        if (title.isEmpty) title = _hint('اكتب السؤال هنا', 'Write here');
+      } else {
+        title = '';
+      }
     } else if (title.isEmpty && single != null) {
       title = _prompt(single);
+      titleId = PaperSpot.prompt(single);
       usedPrompt = true;
     }
 
@@ -397,14 +477,14 @@ class _PaperBuilder {
         _branch(
           branches[i],
           letter: single == null ? labels.letter(i) : null,
-          skipFirstText: usedFirstText,
+          skipItem: usedItem,
           showPrompt: !usedPrompt,
         ),
       );
     }
     final bar = [
       _gap(0.35),
-      ..._titleBar(title, question.marks, number),
+      ..._tagged(titleId, _titleBar(title, question.marks, number)),
       _gap(0.3),
     ];
     // العنوان لا يبقى وحيداً في آخر الصفحة.
@@ -475,7 +555,7 @@ class _PaperBuilder {
   List<List<_Band>> _branch(
     Branch branch, {
     required String? letter,
-    required bool skipFirstText,
+    required Question? skipItem,
     required bool showPrompt,
   }) {
     final groups = <List<_Band>>[];
@@ -493,6 +573,7 @@ class _PaperBuilder {
           end: branch.marks == null || letter == null
               ? null
               : _digits('(${labels.marks(branch.marks!)})'),
+          spot: PaperSpot.prompt(branch),
         ),
       );
     }
@@ -509,24 +590,30 @@ class _PaperBuilder {
             line.height,
             (canvas, top) =>
                 _text(canvas, line, (_width - line.width) / 2, top),
+            _whole(PaperSpot.words(branch)),
           ),
         );
       }
     }
 
     var number = 0;
-    var skip = skipFirstText;
     for (final item in branch.items) {
-      final text = item.text.trim();
+      final written = item.text.trim();
+      final text = written.isEmpty
+          ? _hint('اكتب الفقرة هنا', 'Write here')
+          : written;
       final options = branch.type == BranchType.choice
           ? [
-              for (final o in item.options.take(branch.optionCount))
-                if (o.trim().isNotEmpty) o.trim(),
+              for (var i = 0; i < branch.optionCount; i++)
+                if (i < item.options.length && item.options[i].trim() != '')
+                  (item.options[i].trim(), PaperSpot.option(item, i))
+                else if (draft)
+                  (_hint('خيار', 'option'), PaperSpot.option(item, i)),
             ]
-          : <String>[];
+          : <(String, String)>[];
       final bands = <_Band>[];
-      if (skip && text.isNotEmpty) {
-        skip = false;
+      if (identical(item, skipItem)) {
+        // طُبع نصه في عنوان السؤال.
       } else if (text.isEmpty && options.isEmpty) {
         continue;
       } else {
@@ -546,6 +633,7 @@ class _PaperBuilder {
                 : branch.type == BranchType.trueFalse
                 ? '(          )'
                 : null,
+            spot: item.id,
           ),
         );
         if (free) number++;
@@ -580,6 +668,7 @@ class _PaperBuilder {
     String? marker,
     String? end,
     bool hang = false,
+    String? spot,
   }) {
     final mark = marker == null
         ? null
@@ -603,7 +692,7 @@ class _PaperBuilder {
             _text(canvas, tail, _width - tail.width, top, beside: lines[i]);
           }
           _text(canvas, lines[i], start, top);
-        }),
+        }, _whole(spot)),
     ];
   }
 
@@ -611,11 +700,11 @@ class _PaperBuilder {
       lines.reduce((a, b) => a.height >= b.height ? a : b);
 
   /// الخيارات في سطر واحد إن اتسعت، وإلا في عمودين، وإلا تحت بعضها.
-  List<_Band> _options(List<String> options) {
+  List<_Band> _options(List<(String, String)> options) {
     if (options.isEmpty) return const [];
     final whole = [
       for (var i = 0; i < options.length; i++)
-        layout.line('${labels.letter(i)}) ${options[i]}', body),
+        layout.line('${labels.letter(i)}) ${options[i].$1}', body),
     ];
     final room = _width - _hang;
     final widest = whole.fold(0.0, (w, l) => math.max(w, l.width));
@@ -626,31 +715,42 @@ class _PaperBuilder {
     if (columns > 1) {
       return [
         for (var i = 0; i < whole.length; i += columns)
-          _Band(_tallest(whole.skip(i).take(columns)).height, (canvas, top) {
-            final tallest = _tallest(whole.skip(i).take(columns));
-            for (var c = 0; c < columns && i + c < whole.length; c++) {
-              _text(
-                canvas,
-                whole[i + c],
-                _hang + c * room / columns,
-                top,
-                beside: tallest,
-              );
-            }
-          }),
+          _Band(
+            _tallest(whole.skip(i).take(columns)).height,
+            (canvas, top) {
+              final tallest = _tallest(whole.skip(i).take(columns));
+              for (var c = 0; c < columns && i + c < whole.length; c++) {
+                _text(
+                  canvas,
+                  whole[i + c],
+                  _hang + c * room / columns,
+                  top,
+                  beside: tallest,
+                );
+              }
+            },
+            [
+              for (var c = 0; c < columns && i + c < whole.length; c++)
+                (
+                  options[i + c].$2,
+                  _left(_hang + c * room / columns, room / columns),
+                  room / columns,
+                ),
+            ],
+          ),
       ];
     }
     final bands = <_Band>[];
     for (var i = 0; i < options.length; i++) {
       final letter = layout.line('${labels.letter(i)})', body);
       final start = _hang + size * 1.5;
-      final lines = layout.lines(options[i], body, _width - start);
+      final lines = layout.lines(options[i].$1, body, _width - start);
       for (var n = 0; n < lines.length; n++) {
         bands.add(
           _Band(lines[n].height, (canvas, top) {
             if (n == 0) _text(canvas, letter, _hang, top, beside: lines[n]);
             _text(canvas, lines[n], start, top);
-          }),
+          }, _whole(options[i].$2)),
         );
       }
     }

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/appearance.dart';
 import '../../app/theme.dart';
 import '../../models/exam.dart';
 import '../../models/exam_labels.dart';
@@ -9,6 +10,8 @@ import '../../state/paper_editor.dart';
 import '../../state/papers_store.dart';
 import '../../widgets/centered_body.dart';
 import '../../widgets/palm_mark.dart';
+import '../paper/paper_canvas.dart';
+import '../ui_style.dart';
 import 'branch_sheet.dart';
 import 'editor_bars.dart';
 import 'paper_settings_screen.dart';
@@ -137,6 +140,7 @@ class _PaperScreenState extends State<PaperScreen> {
       final look = SubjectLook.of(_editor.paper.subject);
       final light = look.light;
       final question = _editor.question;
+      final paperStyle = context.watch<Appearance>().style == UiStyle.paper;
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: light ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         child: Scaffold(
@@ -162,28 +166,35 @@ class _PaperScreenState extends State<PaperScreen> {
                     child: Column(
                       children: [
                         Expanded(
-                          child: PalmBackdrop(
-                            strength: 0.05,
-                            child: ListView(
-                              key: PageStorageKey(question.id),
-                              padding: const EdgeInsets.fromLTRB(
-                                20,
-                                16,
-                                20,
-                                24,
-                              ),
-                              children: [
-                                CenteredBody(
-                                  child: QuestionView(
-                                    key: ValueKey(question.id),
-                                    editor: _editor,
-                                    onMarks: _editMarks,
-                                    menu: _menu(),
+                          child: paperStyle
+                              ? PaperCanvas(
+                                  editor: _editor,
+                                  onInfo: _openInfo,
+                                  onMarks: _editMarks,
+                                  menu: _menu(),
+                                )
+                              : PalmBackdrop(
+                                  strength: 0.05,
+                                  child: ListView(
+                                    key: PageStorageKey(question.id),
+                                    padding: const EdgeInsets.fromLTRB(
+                                      20,
+                                      16,
+                                      20,
+                                      24,
+                                    ),
+                                    children: [
+                                      CenteredBody(
+                                        child: QuestionView(
+                                          key: ValueKey(question.id),
+                                          editor: _editor,
+                                          onMarks: _editMarks,
+                                          menu: _menu(),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ],
-                            ),
-                          ),
                         ),
                         EditorBar(editor: _editor),
                       ],

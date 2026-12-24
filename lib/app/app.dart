@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../state/home_controller.dart';
 import '../state/papers_store.dart';
-import '../styles/ui_style.dart';
+import '../styles/focus/focus_home.dart';
 import 'app_info.dart';
 import 'appearance.dart';
 import 'theme.dart';
@@ -95,7 +95,7 @@ class _WaraqatiAppState extends State<WaraqatiApp> with WidgetsBindingObserver {
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: UiStyle.focus.home,
+      home: const FocusHome(),
     );
   }
 }

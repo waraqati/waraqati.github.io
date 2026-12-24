@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../styles/ui_style.dart';
 import 'app_info.dart';
 import 'theme.dart';
 
@@ -53,6 +54,7 @@ class Appearance extends ChangeNotifier {
           (v) => v.name == _prefs.getString('$_prefix$key'),
           orElse: () => fallback,
         );
+    _style = read(UiStyle.values, 'style', UiStyle.focus);
     _mood = read(ColorMood.values, 'mood', ColorMood.vivid);
     _accent = read(Accent.values, 'accent', Accent.green);
     _lighting = read(Lighting.values, 'lighting', Lighting.light);
@@ -62,16 +64,19 @@ class Appearance extends ChangeNotifier {
   static const String _prefix = '${AppInfo.storagePrefix}look_';
 
   final SharedPreferences _prefs;
+  late UiStyle _style;
   late ColorMood _mood;
   late Accent _accent;
   late Lighting _lighting;
   late AppTextSize _textSize;
 
+  UiStyle get style => _style;
   ColorMood get mood => _mood;
   Accent get accent => _accent;
   Lighting get lighting => _lighting;
   AppTextSize get textSize => _textSize;
 
+  set style(UiStyle v) => _save('style', v, () => _style = v);
   set mood(ColorMood v) => _save('mood', v, () => _mood = v);
   set accent(Accent v) => _save('accent', v, () => _accent = v);
   set lighting(Lighting v) => _save('lighting', v, () => _lighting = v);
@@ -84,6 +89,7 @@ class Appearance extends ChangeNotifier {
   }
 
   String get summary => [
+    'نمط ${_style.label}',
     if (_mood == ColorMood.vivid) _mood.label else 'هادئ ${_accent.label}',
     _lighting.label,
     'خط ${_textSize.label}',
