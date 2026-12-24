@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 abstract final class AppColors {
-  static const Color primary = Color(0xFF1F4FA3);
-  static const Color background = Color(0xFFF4F6FB);
-  static const Color ink = Color(0xFF16213A);
-  static const Color muted = Color(0xFF55607A);
-  static const Color line = Color(0xFFDDE3F0);
-  static const Color tint = Color(0xFFE3ECFA);
+  static const Color primary = Color(0xFF5B3FD6);
+  static const Color background = Color(0xFFFFFFFF);
+  static const Color ink = Color(0xFF1C1830);
+  static const Color muted = Color(0xFF5F5A73);
+  static const Color line = Color(0xFFE4E0EE);
+  static const Color tint = Color(0xFFF1EFF6);
 }
 
 ThemeData buildAppTheme() {
@@ -22,7 +22,7 @@ ThemeData buildAppTheme() {
   );
   const buttonSize = Size(64, 48);
   const buttonText = TextStyle(
-    fontFamily: 'Cairo',
+    fontFamily: 'Alexandria',
     fontSize: 15,
     fontWeight: FontWeight.w600,
   );
@@ -33,7 +33,7 @@ ThemeData buildAppTheme() {
 
   return ThemeData(
     colorScheme: scheme,
-    fontFamily: 'Cairo',
+    fontFamily: 'Alexandria',
     scaffoldBackgroundColor: AppColors.background,
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.background,
@@ -41,7 +41,7 @@ ThemeData buildAppTheme() {
       surfaceTintColor: Colors.transparent,
       centerTitle: false,
       titleTextStyle: TextStyle(
-        fontFamily: 'Cairo',
+        fontFamily: 'Alexandria',
         fontSize: 20,
         fontWeight: FontWeight.w700,
         color: AppColors.ink,
@@ -51,14 +51,18 @@ ThemeData buildAppTheme() {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: buttonSize,
-        shape: const StadiumBorder(),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+        ),
         textStyle: buttonText,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         minimumSize: buttonSize,
-        shape: const StadiumBorder(),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+        ),
         side: const BorderSide(color: AppColors.line),
         textStyle: buttonText,
       ),
@@ -66,7 +70,9 @@ ThemeData buildAppTheme() {
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         minimumSize: buttonSize,
-        shape: const StadiumBorder(),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+        ),
         textStyle: buttonText,
       ),
     ),
@@ -85,7 +91,7 @@ ThemeData buildAppTheme() {
       behavior: SnackBarBehavior.floating,
       backgroundColor: AppColors.ink,
       contentTextStyle: TextStyle(
-        fontFamily: 'Cairo',
+        fontFamily: 'Alexandria',
         fontSize: 14,
         color: Colors.white,
       ),

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:waraqati/app/app.dart';
+import 'package:waraqati/models/subject.dart';
 import 'package:waraqati/state/home_controller.dart';
 
 Future<void> pumpApp(WidgetTester tester, {double textScale = 1}) async {
@@ -26,10 +27,10 @@ void main() {
 
   testWidgets('الرئيسية تظهر من اليمين إلى اليسار', (tester) async {
     await pumpApp(tester);
-    expect(find.text('ماذا تريد أن تجهّز اليوم؟'), findsOneWidget);
-    expect(find.text('لا توجد أوراق بعد'), findsOneWidget);
-    final first = tester.getCenter(find.text('ورقة فارغة'));
-    final last = tester.getCenter(find.text('استيراد ملف'));
+    expect(find.text('أي مادة اليوم؟'), findsOneWidget);
+    expect(find.textContaining('لا توجد أوراق بعد'), findsOneWidget);
+    final first = tester.getCenter(find.text('الفيزياء'));
+    final last = tester.getCenter(find.text('العربي'));
     expect(first.dx, greaterThan(last.dx));
   });
 
@@ -50,12 +51,23 @@ void main() {
 
   testWidgets('خيار الترتيب يُحفظ', (tester) async {
     await pumpApp(tester);
+    await tester.ensureVisible(find.byTooltip('ترتيب الأوراق'));
     await tester.tap(find.byTooltip('ترتيب الأوراق'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('الأقدم'));
     await tester.pumpAndSettle();
     final prefs = await SharedPreferences.getInstance();
     expect(HomeController(prefs).sort, PaperSort.oldest);
+  });
+
+  testWidgets('كل المواد تظهر عند التوسيع', (tester) async {
+    await pumpApp(tester);
+    expect(find.text('الإسلامية'), findsNothing);
+    await tester.tap(find.textContaining('كل المواد'));
+    await tester.pumpAndSettle();
+    for (final subject in Subject.values) {
+      expect(find.text(subject.label), findsOneWidget);
+    }
   });
 
   testWidgets('لا تجاوز للحدود مع خط نظام كبير', (tester) async {

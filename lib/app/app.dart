@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../screens/home_screen.dart';
+import '../styles/ui_style.dart';
 import 'app_info.dart';
 import 'theme.dart';
 
@@ -17,7 +17,7 @@ class WaraqatiApp extends StatelessWidget {
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: const HomeScreen(),
+      home: UiStyle.focus.home,
     );
   }
 }

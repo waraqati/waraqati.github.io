@@ -21,13 +21,13 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/fonts/Cairo-OFL.txt
+    - assets/fonts/Alexandria-OFL.txt
   fonts:
-    - family: Cairo
+    - family: Alexandria
       fonts:
-        - asset: assets/fonts/Cairo-400.ttf
+        - asset: assets/fonts/Alexandria-400.ttf
           weight: 400
-        - asset: assets/fonts/Cairo-600.ttf
+        - asset: assets/fonts/Alexandria-600.ttf
           weight: 600
-        - asset: assets/fonts/Cairo-700.ttf
+        - asset: assets/fonts/Alexandria-700.ttf
           weight: 700

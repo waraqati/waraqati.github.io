@@ -1,0 +1,52 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme.dart';
+import '../../models/subject.dart';
+
+/// لون كل مادة ورمزها في نمط التركيز.
+class SubjectLook {
+  const SubjectLook(
+    this.color, {
+    this.glyph,
+    this.icon,
+    this.onColor = AppColors.ink,
+  });
+
+  final Color color;
+  final Color onColor;
+  final String? glyph;
+  final IconData? icon;
+
+  static SubjectLook of(Subject subject) => switch (subject) {
+    Subject.physics => const SubjectLook(
+      Color(0xFF5B3FD6),
+      onColor: Colors.white,
+    ),
+    Subject.arabic => const SubjectLook(Color(0xFFFFC02E), glyph: 'ض'),
+    Subject.math => const SubjectLook(Color(0xFFFF7A59), glyph: '√x'),
+    Subject.chemistry => const SubjectLook(Color(0xFFC9EA52), glyph: 'H₂O'),
+    Subject.computer => const SubjectLook(
+      Color(0xFF1C1830),
+      glyph: '</>',
+      onColor: Colors.white,
+    ),
+    Subject.english => const SubjectLook(Color(0xFFF9B4DC), glyph: 'Aa'),
+    Subject.islamic => const SubjectLook(
+      Color(0xFF7FDCC4),
+      icon: Icons.mosque_outlined,
+    ),
+    Subject.biology => const SubjectLook(
+      Color(0xFF9BE08A),
+      icon: Icons.eco_outlined,
+    ),
+    Subject.science => const SubjectLook(
+      Color(0xFF93CBFF),
+      icon: Icons.science_outlined,
+    ),
+    Subject.social => const SubjectLook(Color(0xFFF5CD94), icon: Icons.public),
+    Subject.general => const SubjectLook(
+      Color(0xFFE4E0EE),
+      icon: Icons.description_outlined,
+    ),
+  };
+}
