@@ -1,16 +1,25 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app/app_info.dart';
+import 'subscriber_sync.dart';
 
 /// إيميل المشترك على هذا الجهاز. بلا كلمة سر ولا تحقق: الغرض عدد المشتركين.
 class Subscriber extends ChangeNotifier {
-  Subscriber(this._prefs) : _email = _prefs.getString(_key) ?? '';
+  Subscriber(this._prefs, {this._send = sendSubscriber})
+    : _email = _prefs.getString(_key) ?? '' {
+    unawaited(sync());
+  }
 
   static const String _key = '${AppInfo.storagePrefix}email';
+  static const String _sentKey = '${AppInfo.storagePrefix}email.sent';
 
   final SharedPreferences _prefs;
+  final Future<bool> Function(String email) _send;
   String _email;
+  bool _sending = false;
 
   String get email => _email;
   bool get known => _email.isNotEmpty;
@@ -19,6 +28,22 @@ class Subscriber extends ChangeNotifier {
     _email = clean(value);
     notifyListeners();
     await _prefs.setString(_key, _email);
+    await sync();
+  }
+
+  /// يرسل الإيميل إن لم يصل بعد. يُعاد عند فتح التطبيق وعند كل طباعة.
+  Future<void> sync() async {
+    if (_sending) return;
+    _sending = true;
+    try {
+      while (known && _prefs.getString(_sentKey) != _email) {
+        final email = _email;
+        if (!await _send(email)) return;
+        await _prefs.setString(_sentKey, email);
+      }
+    } finally {
+      _sending = false;
+    }
   }
 
   /// بلا مسافات ولا رموز اتجاه خفية يضيفها الكيبورد العربي، وبأرقام إنكليزية.
@@ -38,7 +63,7 @@ class Subscriber extends ChangeNotifier {
     final email = clean(value);
     if (email.isEmpty) return 'اكتب إيميلك للمتابعة';
     final valid = RegExp(
-      r"^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$",
+      r"^[a-z0-9.!#$%&'*+=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$",
     ).hasMatch(email);
     if (!valid || email.contains('..')) {
       return 'الإيميل غير مكتمل. مثال: name@gmail.com';

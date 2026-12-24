@@ -1,10 +1,15 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:waraqati/screens/email_sheet.dart';
 import 'package:waraqati/state/subscriber.dart';
+import 'package:waraqati/state/subscriber_sync.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -32,6 +37,47 @@ void main() {
       expect(Subscriber.problem(bad), isNotNull, reason: bad);
     }
     expect(Subscriber.problem('ali@gmail.con'), contains('gmail.com'));
+  });
+
+  test('بلا إنترنت يبقى معلقاً ثم يُرسل مرة واحدة', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final sent = <String>[];
+    var online = false;
+    Future<bool> send(String email) async {
+      if (online) sent.add(email);
+      return online;
+    }
+
+    final first = Subscriber(prefs, send: send);
+    await first.save('ali@gmail.com');
+    expect(first.known, isTrue);
+    expect(sent, isEmpty);
+
+    online = true;
+    final next = Subscriber(prefs, send: send);
+    await pumpEventQueue();
+    await next.sync();
+    expect(sent, ['ali@gmail.com']);
+    await next.save('sara@gmail.com');
+    expect(sent, ['ali@gmail.com', 'sara@gmail.com']);
+  });
+
+  test('صيغة الإرسال إلى القاعدة', () async {
+    http.Request? seen;
+    var status = 200;
+    final client = MockClient((request) async {
+      seen = request;
+      return http.Response('{}', status);
+    });
+    expect(await sendSubscriber('ali@gmail.com', client: client), isTrue);
+    final write = (jsonDecode(seen!.body)['writes'] as List).single as Map;
+    expect(write['update']['name'], endsWith('/subscribers/ali@gmail.com'));
+    expect(write['updateTransforms'], hasLength(1));
+    status = 403;
+    expect(await sendSubscriber('ali@gmail.com', client: client), isFalse);
+    final broken = MockClient((_) => throw http.ClientException('offline'));
+    expect(await sendSubscriber('ali@gmail.com', client: broken), isFalse);
   });
 
   Future<(SharedPreferences, List<bool>)> pump(WidgetTester tester) async {

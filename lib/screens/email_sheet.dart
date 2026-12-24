@@ -14,7 +14,11 @@ const MethodChannel _accounts = MethodChannel('waraqati/accounts');
 
 /// يكمل فوراً إن كان الإيميل معروفاً، وإلا يطلبه. false عند الإغلاق.
 Future<bool> ensureEmail(BuildContext context) async {
-  if (context.read<Subscriber>().known) return true;
+  final subscriber = context.read<Subscriber>();
+  if (subscriber.known) {
+    unawaited(subscriber.sync());
+    return true;
+  }
   return askEmail(context, action: 'متابعة');
 }
 
@@ -110,8 +114,8 @@ class _EmailSheetState extends State<_EmailSheet> {
           ),
           const SizedBox(height: 6),
           Text(
-            'نطلبه مرة واحدة على هذا الجهاز، بلا كلمة سر. نستعمل إيميلك '
-            'لمعرفة عدد المشتركين فقط.',
+            'نطلبه مرة واحدة على هذا الجهاز، بلا كلمة سر. يصل إيميلك إلى '
+            'صاحب التطبيق لمعرفة عدد المشتركين فقط.',
             style: TextStyle(fontSize: 14, height: 1.7, color: AppColors.muted),
           ),
           const SizedBox(height: 16),
