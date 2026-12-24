@@ -14,6 +14,7 @@ import '../../state/paper_editor.dart';
 import '../../widgets/bound_field.dart';
 import '../focus/branch_sheet.dart';
 import '../focus/image_flow.dart';
+import '../focus/item_strip.dart';
 import 'paper_target.dart';
 
 /// نمط الورقة: الورقة كما ستُطبع، وكل سطر فيها يُعدَّل بالضغط عليه.
@@ -440,6 +441,7 @@ class _PaperCanvasState extends State<PaperCanvas> with WidgetsBindingObserver {
   Widget _dock(PaperTarget target) {
     final english = ExamLabels.of(_editor.paper).english;
     final branch = target.branch;
+    final item = _editor.item(target.fieldId ?? target.id);
     final next = PaperTarget.next(_editor, target.id, _spots);
     void save(String text) => _editor.edit(
       field: target.id,
@@ -522,6 +524,8 @@ class _PaperCanvasState extends State<PaperCanvas> with WidgetsBindingObserver {
                 ),
               ),
             ),
+            if (branch != null && item != null)
+              ItemStrip(editor: _editor, branch: branch, item: item),
           ],
         ),
       ),

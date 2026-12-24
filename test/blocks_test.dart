@@ -393,4 +393,95 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
   });
+
+  test('أسطر الإجابة لكل فقرة وحدها، والعدد العام يعم الكل', () async {
+    final branch = Branch(
+      type: BranchType.explain,
+      answerLines: 1,
+      items: [
+        Question(text: 'أولى', answerLines: 5),
+        Question(text: 'ثانية'),
+        Question(text: 'ثالثة', answerLines: 0),
+      ],
+    );
+    expect(branch.items.map(branch.linesOf), [5, 1, 0]);
+    expect(Branch.fromJson(branch.toJson()).items.map((q) => q.answerLines), [
+      5,
+      null,
+      0,
+    ]);
+    final pdf = await pdfOf(paperOf([branch]));
+    double top(int i) =>
+        pdf.spots.firstWhere((s) => s.id == branch.items[i].id).area.top;
+    expect(top(1) - top(0), greaterThan((top(2) - top(1)) * 2));
+    branch.setAllLines(2);
+    expect(branch.items.map(branch.linesOf), [2, 2, 2]);
+  });
+
+  testWidgets('الشريط تحت الجملة: نقطة وفرع وأسطر', (tester) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(WaraqatiRoot(key: UniqueKey(), prefs: prefs));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الفيزياء'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ابدأ الورقة'));
+    await tester.pumpAndSettle();
+    List<Branch> saved() =>
+        PapersStore(prefs)
+            .list(sort: PaperSort.newest)
+            .first
+            .questions
+            .first
+            .branches;
+    expect(find.text('+ فرع'), findsNothing);
+
+    await tester.enterText(find.byType(TextField).first, 'عرّف القوة');
+    await tester.pumpAndSettle();
+    expect(find.text('+ فرع'), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byTooltip('زيادة أسطر الإجابة'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byTooltip('إنقاص أسطر الإجابة'));
+    await tester.pumpAndSettle();
+    // المؤشر بقي في الجملة، فالشريط ظاهر.
+    expect(find.text('+ فرع'), findsOneWidget);
+
+    await tester.tap(find.text('+ نقطة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(1), 'نقطة ثانية');
+    await tester.pumpAndSettle();
+    expect(find.text('أسطر الإجابة: 2'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    await tester.tap(find.text('+ فرع'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    final branches = saved();
+    expect(branches, hasLength(2));
+    expect(branches.first.items.map((q) => q.answerLines), [2, null]);
+    expect(find.text('+ فرع'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('عنوان السؤال يُطبع حتى مع فرع نص حر واحد', () async {
+    final paper = paperOf([
+      Branch(
+        items: [
+          Question(text: 'أولى'),
+          Question(text: 'ثانية'),
+        ],
+      ),
+    ]);
+    final ids = [for (final s in (await pdfOf(paper)).spots) s.id];
+    final question = paper.questions.first;
+    expect(ids, [
+      PaperSpot.header,
+      PaperSpot.title(question),
+      for (final q in question.branches.first.items) q.id,
+    ]);
+  });
 }

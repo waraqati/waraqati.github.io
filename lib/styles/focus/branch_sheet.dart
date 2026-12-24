@@ -235,7 +235,7 @@ class _BranchTools extends StatelessWidget {
               value: branch.answerLines,
               min: 0,
               max: Branch.maxAnswerLines,
-              onChanged: (v) => editor.edit(() => branch.answerLines = v),
+              onChanged: (v) => editor.edit(() => branch.setAllLines(v)),
             ),
           if (branches.length > 1) ...[
             const Divider(height: 24),

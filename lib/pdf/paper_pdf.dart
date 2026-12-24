@@ -520,7 +520,7 @@ class _PaperBuilder {
     var usedPrompt = false;
     // الفروع الفارغة لا تُطبع، فلا تغيّر شكل السؤال الحر.
     final free = branches.every((b) => b.type == BranchType.free);
-    if (free && (title.isEmpty || question.isFree)) {
+    if (free && title.isEmpty) {
       // السؤال الحر: نصه الأول هو العنوان ولا يتكرر تحته.
       final items = single?.items ?? const <Question>[];
       usedItem =
@@ -677,8 +677,10 @@ class _PaperBuilder {
       return groups;
     }
 
-    // القطعة نص متصل، فلا تُرقَّم.
-    final plain = free || branch.type == BranchType.passage;
+    // القطعة نص متصل، فلا تُرقَّم. وفي النص الحر الأول هو السؤال، وما بعده
+    // نقاط مرقّمة تحته.
+    final plain = branch.type == BranchType.passage;
+    final stem = free && letterOnItem;
     var number = 0;
     for (final item in branch.items) {
       final written = item.text.trim();
@@ -714,11 +716,11 @@ class _PaperBuilder {
           _paragraph(
             text,
             body,
-            marker: firstWithLetter && free
+            marker: firstWithLetter && stem
                 ? '$letter)'
                 : plain
                 ? null
-                : _digits('${++number}-'),
+                : _digits('${stem ? number : number + 1}-'),
             hang: free && letter != null,
             end: firstWithLetter && branch.marks != null
                 ? _digits('(${labels.marks(branch.marks!)})')
@@ -729,7 +731,7 @@ class _PaperBuilder {
             narrow: narrow,
           ),
         );
-        if (plain) number++;
+        number++;
         bands.addAll(_options(options, narrow: narrow));
       }
       if (side != null) {
@@ -766,8 +768,8 @@ class _PaperBuilder {
       } else if (image != null) {
         bands.add(_imageBand(item, image));
       }
-      if (branch.type.hasAnswerLines) {
-        for (var i = 0; i < branch.answerLines; i++) {
+      if (branch.linesOf(item) case final count when count > 0) {
+        for (var i = 0; i < count; i++) {
           bands.add(
             _Band(
               size * 1.9,

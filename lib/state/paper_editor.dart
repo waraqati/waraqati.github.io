@@ -319,6 +319,19 @@ class PaperEditor extends ChangeNotifier {
     });
   }
 
+  /// فرع نص حر بعد الفرع [id]، والمؤشر فيه.
+  void addBranchAfter(String id) => edit(() {
+    final at = question.branches.indexWhere((b) => b.id == id);
+    final added = Branch();
+    question.branches.insert(at < 0 ? question.branches.length : at + 1, added);
+    focusRequest = added.items.first.id;
+  });
+
+  void setAnswerLines(String itemId, int lines) => edit(
+    field: '$itemId.lines',
+    () => item(itemId)?.answerLines = lines.clamp(0, Branch.maxAnswerLines),
+  );
+
   void moveBranch(String id, int step) {
     final list = question.branches;
     final from = list.indexWhere((b) => b.id == id);

@@ -41,6 +41,12 @@ enum BranchType {
     _ => 'فقرة',
   };
 
+  /// ما يُكتب على زر الإضافة.
+  String get addLabel => itemName == 'فقرة' ? 'نقطة' : itemName;
+
+  /// أسطر إجابة لكل فقرة وحدها. أسطر الأبيات تأتي بعدها كلها.
+  bool get hasItemLines => hasAnswerLines && this != BranchType.poem;
+
   bool get hasAnswerLines => switch (this) {
     BranchType.choice ||
     BranchType.trueFalse ||
@@ -123,21 +129,32 @@ String newId() =>
 
 /// فقرة واحدة داخل فرع، مثل «1- وحدة قياس القوة هي».
 class Question {
-  Question({String? id, this.text = '', List<String>? options, this.image})
-    : id = id ?? newId(),
-      options = options ?? [];
+  Question({
+    String? id,
+    this.text = '',
+    List<String>? options,
+    this.image,
+    this.answerLines,
+  }) : id = id ?? newId(),
+       options = options ?? [];
 
   factory Question.fromJson(Map<String, dynamic> json) => Question(
     id: _text(json['id'], orElse: newId),
     text: _text(json['text']),
     options: _list(json['options']).whereType<String>().toList(),
     image: ExamImage.fromJson(json['image']),
+    answerLines: _number(json['answerLines'])
+        ?.round()
+        .clamp(0, Branch.maxAnswerLines),
   );
 
   final String id;
   String text;
   List<String> options;
   ExamImage? image;
+
+  /// أسطر الإجابة لهذه الفقرة، أو null لتأخذ عدد فرعها.
+  int? answerLines;
 
   bool get isBlank =>
       text.trim().isEmpty &&
@@ -149,6 +166,7 @@ class Question {
     'text': text,
     if (options.isNotEmpty) 'options': options,
     'image': ?image?.toJson(),
+    'answerLines': ?answerLines,
   };
 }
 
@@ -213,6 +231,17 @@ class Branch {
   /// صف العناوين في الجدول.
   bool headerRow;
   List<Question> items;
+
+  int linesOf(Question item) =>
+      type.hasItemLines ? item.answerLines ?? answerLines : 0;
+
+  /// العدد العام: يعم الفقرات كلها، ومنها ما عُدّل وحده.
+  void setAllLines(int value) {
+    answerLines = value;
+    for (final item in items) {
+      item.answerLines = null;
+    }
+  }
 
   /// ترتيب طباعة العمود الثاني: موضع كل فقرة. يتجنب أن يبقى كل جواب أمام
   /// سؤاله.
@@ -293,7 +322,8 @@ class ExamQuestion {
   bool get isBlank => title.trim().isEmpty && branches.every((b) => b.isBlank);
 
   /// السؤال الحر بلا عنوان: نصه الأول هو العنوان.
-  bool get isFree => branches.every((b) => b.type == BranchType.free);
+  bool get isFree =>
+      title.trim().isEmpty && branches.every((b) => b.type == BranchType.free);
 
   Map<String, dynamic> toJson() => {
     'id': id,

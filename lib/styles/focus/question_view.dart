@@ -9,6 +9,7 @@ import '../../widgets/bound_field.dart';
 import '../../widgets/rich_label.dart';
 import 'branch_sheet.dart';
 import 'image_flow.dart';
+import 'item_strip.dart';
 
 /// السؤال الظاهر: عنوان اختياري، ثم الفروع وفقراتها.
 class QuestionView extends StatelessWidget {
@@ -37,7 +38,10 @@ class QuestionView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: question.isFree
+                // لا يختفي الحقل تحت يد من مسح العنوان ليكتب غيره.
+                child:
+                    question.isFree &&
+                        editor.active?.id != '${question.id}.title'
                     ? const SizedBox(height: 48)
                     : BoundField(
                         key: ValueKey('${question.id}.title'),
@@ -128,7 +132,8 @@ class _BranchView extends StatelessWidget {
         ('الكلمات: ', branch.givenWords.trim()),
       if (branch.type == BranchType.matching && branch.mix != 0)
         ('', 'العمود الثاني يُخلط عند الطباعة'),
-      if (branch.answerLines > 0 && branch.type.hasAnswerLines)
+      // بقية الأنواع يظهر العدد تحت كل فقرة.
+      if (branch.answerLines > 0 && branch.type == BranchType.poem)
         ('أسطر الإجابة: ', '${branch.answerLines}'),
     ];
     return Padding(
@@ -206,7 +211,7 @@ class _BranchView extends StatelessWidget {
               child: TextButton.icon(
                 onPressed: () => editor.addItem(branch),
                 icon: const Icon(Icons.add),
-                label: Text(branch.type.itemName),
+                label: Text(branch.type.addLabel),
               ),
             ),
         ],
@@ -235,6 +240,16 @@ class _ItemView extends StatelessWidget {
     final type = branch.type;
     final direction = labels.english ? TextDirection.ltr : TextDirection.rtl;
     final active = editor.active?.id == item.id;
+    // كما يُطبع: النص الحر الأول هو السؤال، وما بعده نقاط مرقّمة.
+    final question = editor.question;
+    final stem =
+        type == BranchType.free &&
+        (question.branches.length > 1 || question.title.trim().isEmpty);
+    final number = type == BranchType.passage
+        ? 0
+        : stem
+        ? index
+        : index + 1;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: AnimatedContainer(
@@ -256,14 +271,14 @@ class _ItemView extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (type != BranchType.free && type != BranchType.passage)
+                  if (number > 0)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(
                         top: 6,
                         end: 10,
                       ),
                       child: Text(
-                        '${index + 1}',
+                        '$number',
                         style: TextStyle(
                           fontSize: 17,
                           height: 1.6,
@@ -345,6 +360,17 @@ class _ItemView extends StatelessWidget {
                         child: StoredImage(image, maxHeight: 130),
                       ),
                     ),
+                  ),
+                ),
+              if (active)
+                ItemStrip(editor: editor, branch: branch, item: item)
+              else if (branch.linesOf(item) > 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    'أسطر الإجابة: ${branch.linesOf(item)}',
+                    textDirection: TextDirection.rtl,
+                    style: TextStyle(fontSize: 13, color: AppColors.muted),
                   ),
                 ),
             ],
