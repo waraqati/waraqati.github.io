@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 
 /// مشروع Firebase المجاني. لا سر هنا: قواعد القاعدة تسمح بالإضافة فقط،
 /// والقراءة لصاحب المشروع وحده من لوحته.
-const String _documents =
+const String firestoreDocuments =
     'projects/waraqati-ea6bc/databases/(default)/documents';
 
 /// يضيف الإيميل إلى قائمة المشتركين. الإيميل نفسه اسم السجل، فلا يُعد مرتين.
@@ -17,13 +17,15 @@ Future<bool> sendSubscriber(String email, {http.Client? client}) async {
   try {
     final response = await sender
         .post(
-          Uri.parse('https://firestore.googleapis.com/v1/$_documents:commit'),
+          Uri.parse(
+            'https://firestore.googleapis.com/v1/$firestoreDocuments:commit',
+          ),
           headers: const {'Content-Type': 'application/json'},
           body: jsonEncode({
             'writes': [
               {
                 'update': {
-                  'name': '$_documents/subscribers/$email',
+                  'name': '$firestoreDocuments/subscribers/$email',
                   'fields': {
                     'email': {'stringValue': email},
                     'platform': {'stringValue': _platform},

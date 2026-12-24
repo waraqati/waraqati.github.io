@@ -9,10 +9,12 @@ import '../app/appearance.dart';
 import '../app/theme.dart';
 import '../widgets/centered_body.dart';
 import '../widgets/notify.dart';
+import '../state/owner.dart';
 import '../state/subscriber.dart';
 import 'about_screen.dart';
 import 'appearance_screen.dart';
 import 'email_sheet.dart';
+import 'owner_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -50,6 +52,30 @@ class SettingsScreen extends StatelessWidget {
                 clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
+                    if (context.watch<Owner>().signedIn) ...[
+                      ListTile(
+                        minTileHeight: 64,
+                        leading: Icon(
+                          Icons.group_outlined,
+                          color: AppColors.primary,
+                        ),
+                        title: const Text('المشتركون'),
+                        subtitle: Text(
+                          'تظهر لك وحدك',
+                          style: TextStyle(color: AppColors.muted),
+                        ),
+                        trailing: Icon(
+                          Icons.chevron_right,
+                          color: AppColors.muted,
+                        ),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const OwnerScreen(),
+                          ),
+                        ),
+                      ),
+                      const Divider(),
+                    ],
                     ListTile(
                       minTileHeight: 64,
                       leading: Icon(

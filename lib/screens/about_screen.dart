@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../widgets/palm_mark.dart';
 import '../app/app_info.dart';
 import '../app/theme.dart';
+import '../state/owner.dart';
+import 'owner_screen.dart';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
@@ -64,6 +67,15 @@ class AboutScreen extends StatelessWidget {
               child: const Text('تراخيص البرمجيات'),
             ),
           ),
+          if (!context.watch<Owner>().signedIn)
+            Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const OwnerScreen()),
+                ),
+                child: const Text('دخول المالك'),
+              ),
+            ),
         ],
       ),
     );
