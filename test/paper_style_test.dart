@@ -78,6 +78,35 @@ void main() {
     expect(printedIds.where((id) => id.contains('option')), hasLength(2));
   });
 
+  test('اسم المدرس في التذييل لا في الترويسة', () async {
+    ExamDraft paper({required String teacher, bool signatures = false}) =>
+        paperOf([
+            ExamQuestion(
+              branches: [
+                Branch(items: [Question(text: 'سؤال')]),
+              ],
+            ),
+          ])
+          ..teacher = teacher
+          ..style = PrintStyle(signatures: signatures);
+    final files = await PdfFontFiles.load();
+    Future<Map<String, ui.Rect>> spots(ExamDraft p) async => {
+      for (final s in (await buildPaperPdf(p, files)).spots) s.id: s.area,
+    };
+    final none = await spots(paper(teacher: ''));
+    final named = await spots(paper(teacher: 'علي حسن'));
+    expect(none, isNot(contains(PaperSpot.footer)));
+    expect(named[PaperSpot.header], none[PaperSpot.header]);
+    expect(
+      named[PaperSpot.footer]!.top,
+      greaterThan(named[PaperSpot.header]!.bottom),
+    );
+    // مع التواقيع يظهر الاسم مرة واحدة، فارتفاع التذييل لا يزيد.
+    final signed = await spots(paper(teacher: 'علي حسن', signatures: true));
+    final unsigned = await spots(paper(teacher: '', signatures: true));
+    expect(signed[PaperSpot.footer], unsigned[PaperSpot.footer]);
+  });
+
   testWidgets('نمط الورقة: اضغط السطر واكتب وانتقل', (tester) async {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;

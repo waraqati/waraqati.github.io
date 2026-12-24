@@ -53,7 +53,9 @@ jobs:
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
 
+  # ملف APK لا يُبنى إلا عند الطلب: تشغيل يدوي، أو [apk] في رسالة الحفظ.
   android:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk]')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:

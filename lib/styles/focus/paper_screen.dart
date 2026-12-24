@@ -65,13 +65,18 @@ class _PaperScreenState extends State<PaperScreen> {
         SubjectTheme(subject: _editor.paper.subject, child: child),
   );
 
-  void _openInfo() => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => _themed(
-        PaperSettingsScreen(editor: _editor, onPreview: _openPreview),
-      ),
-    ),
-  );
+  void _openInfo([PaperSection open = PaperSection.info]) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => _themed(
+            PaperSettingsScreen(
+              editor: _editor,
+              open: open,
+              onPreview: _openPreview,
+            ),
+          ),
+        ),
+      );
 
   void _openPreview() {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -170,6 +175,8 @@ class _PaperScreenState extends State<PaperScreen> {
                               ? PaperCanvas(
                                   editor: _editor,
                                   onInfo: _openInfo,
+                                  onFooter: () =>
+                                      _openInfo(PaperSection.footer),
                                   onMarks: _editMarks,
                                   menu: _menu(),
                                 )

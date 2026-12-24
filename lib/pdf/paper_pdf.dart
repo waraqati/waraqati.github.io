@@ -335,13 +335,18 @@ class _PaperBuilder {
       if (_style.separators && number > 0) groups.add([_rule()]);
       groups.addAll(_question(question, number++));
     }
-    if (_style.footerText.trim().isNotEmpty) {
-      groups.add([
-        _gap(0.9),
-        ..._tagged(PaperSpot.footer, _centered(_style.footerText, strong)),
-      ]);
+    final footer = [
+      if (_style.footerText.trim().isNotEmpty)
+        ..._centered(_style.footerText, strong),
+      // التواقيع فيها اسم المدرس، فلا يُكرر.
+      if (!_style.signatures) ..._teacher(),
+    ];
+    if (footer.isNotEmpty) {
+      groups.add([_gap(0.9), ..._tagged(PaperSpot.footer, footer)]);
     }
-    if (_style.signatures) groups.add(_signatures());
+    if (_style.signatures) {
+      groups.add(_tagged(PaperSpot.footer, _signatures()));
+    }
     return groups;
   }
 
@@ -370,6 +375,20 @@ class _PaperBuilder {
     'بسم الله الرحمن الرحيم',
     TextSpec(math.min(size + 1, 16), bold: true),
   );
+
+  /// «مدرّس المادة: الاسم» في نهاية السطر (يسار الورقة العربية).
+  List<_Band> _teacher() {
+    final name = paper.teacher.trim();
+    if (name.isEmpty) return const [];
+    final label = labels.english ? 'Subject teacher' : 'مدرّس المادة';
+    return [
+      for (final line in layout.lines('$label: $name', strong, _width))
+        _Band(
+          line.height,
+          (canvas, top) => _text(canvas, line, _width - line.width, top),
+        ),
+    ];
+  }
 
   List<_Band> _signatures() {
     final teacher = layout.line(
@@ -419,7 +438,6 @@ class _PaperBuilder {
     final first = column([
       ('', '', _style.authority),
       ('المدرسة', 'School', paper.school),
-      ('المدرّس', 'Teacher', paper.teacher),
       ('الصف', 'Class', paper.grade),
     ]);
     final last = column([

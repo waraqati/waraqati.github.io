@@ -22,12 +22,14 @@ class PaperCanvas extends StatefulWidget {
     super.key,
     required this.editor,
     required this.onInfo,
+    required this.onFooter,
     required this.onMarks,
     required this.menu,
   });
 
   final PaperEditor editor;
   final VoidCallback onInfo;
+  final VoidCallback onFooter;
   final VoidCallback onMarks;
   final Widget menu;
 
@@ -189,8 +191,12 @@ class _PaperCanvasState extends State<PaperCanvas> with WidgetsBindingObserver {
   }
 
   void _choose(String id) {
-    if (id == PaperSpot.header || id == PaperSpot.footer) {
+    if (id == PaperSpot.header) {
       widget.onInfo();
+      return;
+    }
+    if (id == PaperSpot.footer) {
+      widget.onFooter();
       return;
     }
     if (PaperSpot.itemOfImage(id) case final item?) {

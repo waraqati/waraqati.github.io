@@ -154,6 +154,7 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
           Icons.vertical_align_bottom,
           'التذييل',
           list([
+            _paper.teacher,
             style.footerText,
             if (style.signatures) 'التواقيع',
             if (style.pageNumbers) 'أرقام الصفحات',
@@ -282,7 +283,6 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
     }),
     const SizedBox(height: 8),
     _field('المدرسة', _paper.school, 'school', (v) => _paper.school = v),
-    _field('اسم المدرّس', _paper.teacher, 'teacher', (v) => _paper.teacher = v),
     _field(
       'الزمن',
       _paper.duration,
@@ -359,11 +359,12 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
         (v) => _style.authority = v,
         hint: 'مثل: مديرية تربية البصرة',
       ),
-      const _Note('المدرسة والمدرّس والصف والمادة والزمن من «معلومات الورقة».'),
+      const _Note('المدرسة والصف والمادة والزمن من «معلومات الورقة».'),
     ],
   ];
 
   List<Widget> _footer() => [
+    _field('اسم المدرّس', _paper.teacher, 'teacher', (v) => _paper.teacher = v),
     _field(
       'عبارة في آخر الورقة',
       _style.footerText,
