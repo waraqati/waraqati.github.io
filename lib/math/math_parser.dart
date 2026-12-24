@@ -96,6 +96,11 @@ class MathTable extends MathNode {
 }
 
 MathNode parseMath(String source) {
+  // رموز متشابهة شكلاً تكتبها بعض لوحات المفاتيح.
+  source = source
+      .replaceAll('\u2206', '\u0394')
+      .replaceAll('\u2126', '\u03A9')
+      .replaceAll('\u00B5', '\u03BC');
   final chemistry = source.startsWith(chemistryPrefix);
   final text = _normalize(
     chemistry ? source.substring(chemistryPrefix.length) : source,

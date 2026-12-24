@@ -266,6 +266,11 @@ class _PreviewScreenState extends State<PreviewScreen> {
                   color: AppColors.muted,
                 ),
               ),
+            if ((_pdf?.lostImages ?? 0) > 0)
+              Text(
+                'في الورقة صور غير موجودة على هذا الجهاز، ولن تُطبع.',
+                style: TextStyle(fontSize: 13, color: AppColors.danger),
+              ),
             if (missing.isNotEmpty)
               Text(
                 'رموز لا يدعمها خط الطباعة: ${missing.take(8).join(' ')}',

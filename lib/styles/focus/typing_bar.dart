@@ -10,6 +10,7 @@ import '../../models/rich_text.dart';
 import '../../state/paper_editor.dart';
 import '../../widgets/print_fonts.dart';
 import 'equation_flow.dart';
+import 'image_flow.dart';
 
 enum _Panel { none, format, more }
 
@@ -106,7 +107,8 @@ class _TypingBarState extends State<TypingBar> {
         children: [
           if (found case (final branch, final i))
             _Tool(
-              tip: 'فقرة جديدة',
+              tip:
+                  '${branch.type.itemName} جديد${branch.type.itemName == 'فقرة' ? 'ة' : ''}',
               onTap: () => _editor.addItem(branch, afterId: branch.items[i].id),
               child: const Icon(Icons.add),
             ),
@@ -352,9 +354,19 @@ class _TypingBarState extends State<TypingBar> {
               'آية',
               () => insertVerse(context, _editor),
             ),
+          if (branch.type.allowsImage)
+            action(
+              Icons.image_outlined,
+              'صورة',
+              () => branch.items[i].image == null
+                  ? addImage(context, _editor, itemId: id)
+                  : showImageSheet(context, _editor, id),
+            ),
           action(
             Icons.delete_outline,
-            'حذف الفقرة',
+            branch.type.itemName == 'فقرة'
+                ? 'حذف الفقرة'
+                : 'حذف ال${branch.type.itemName}',
             () => _editor.deleteItem(id),
           ),
         ],

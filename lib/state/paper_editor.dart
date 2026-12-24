@@ -96,6 +96,29 @@ class PaperEditor extends ChangeNotifier {
     return null;
   }
 
+  Question? item(String id) {
+    final found = findItem(id);
+    return found?.$1.items[found.$2];
+  }
+
+  /// يضع [image] في الفقرة [itemId]، أو في آخر فقرة تقبل صورة وليس فيها
+  /// واحدة، وإلا ففقرة جديدة.
+  void setImage(String? itemId, ExamImage image) => edit(() {
+    final own = itemId == null ? null : item(itemId);
+    if (own != null) {
+      own.image = image;
+      return;
+    }
+    final last = question.branches.last;
+    if (!last.type.allowsImage) {
+      question.branches.add(Branch(items: [Question(image: image)]));
+    } else if (last.items.last.image == null) {
+      last.items.last.image = image;
+    } else {
+      last.items.add(Question(image: image));
+    }
+  });
+
   /// [field] يجمع الكتابة المتتابعة في الحقل نفسه بخطوة تراجع واحدة.
   void edit(VoidCallback change, {String? field}) {
     final indexBefore = _index;
@@ -264,17 +287,14 @@ class PaperEditor extends ChangeNotifier {
     });
   }
 
-  Branch _copyBranch(Branch b) => Branch(
-    type: b.type,
-    prompt: b.prompt,
-    marks: b.marks,
-    optionCount: b.optionCount,
-    answerLines: b.answerLines,
-    givenWords: b.givenWords,
-    items: [
-      for (final q in b.items) Question(text: q.text, options: [...q.options]),
+  /// نسخة كاملة بمعرّفات جديدة، كي لا يُنسى حقل يُضاف لاحقاً.
+  Branch _copyBranch(Branch b) => Branch.fromJson({
+    ...b.toJson(),
+    'id': null,
+    'items': [
+      for (final q in b.items) {...q.toJson(), 'id': null},
     ],
-  );
+  });
 
   // ---- الفروع ----
 
@@ -289,7 +309,12 @@ class PaperEditor extends ChangeNotifier {
         target = Branch(type: type);
         question.branches.add(target);
       }
-      if (target.items.isEmpty) target.items.add(Question());
+      final rows = type == BranchType.table || type == BranchType.matching
+          ? 3
+          : 1;
+      while (target.items.length < rows) {
+        target.items.add(Question());
+      }
       focusRequest = target.items.first.id;
     });
   }

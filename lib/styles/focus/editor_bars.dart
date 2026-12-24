@@ -5,9 +5,9 @@ import '../../math/equations.dart';
 import '../../models/exam.dart';
 import '../../models/exam_labels.dart';
 import '../../state/paper_editor.dart';
-import '../../widgets/pickers.dart';
 import 'branch_sheet.dart';
 import 'equation_flow.dart';
+import 'image_flow.dart';
 import 'subject_look.dart';
 import 'typing_bar.dart';
 
@@ -163,26 +163,29 @@ class _InsertBar extends StatelessWidget {
   final PaperEditor editor;
 
   Future<void> _more(BuildContext context) async {
-    // المواد التي لا تحتاج المعادلات عادةً تجدها هنا.
     const equation = 'equation';
     const verse = 'verse';
-    final value = await pickOne<Object>(
-      context,
-      title: 'إضافة',
-      values: [
-        ...kBasicTypes,
-        if (!editor.paper.subject.usesQuran) verse,
-        if (!editor.paper.subject.usesMath) equation,
-      ],
-      label: (v) => v is BranchType
-          ? v.label
-          : v == verse
-          ? 'آية قرآنية'
-          : 'معادلة رياضية',
-      current: '',
+    const image = 'image';
+    final subject = editor.paper.subject;
+    final value = await showModalBottomSheet<Object>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.surface,
+      constraints: const BoxConstraints(maxWidth: 560),
+      builder: (_) => _MoreSheet([
+        for (final type in kBasicTypes) (type, _iconOf(type), type.label),
+        (image, Icons.image_outlined, 'صورة أو شكل'),
+        // المواد التي لا تحتاجهما عادةً تجدهما هنا.
+        if (!subject.usesQuran) (verse, Icons.menu_book_outlined, 'آية قرآنية'),
+        if (!subject.usesMath) (equation, Icons.functions, 'معادلة رياضية'),
+      ]),
     );
     if (value is BranchType) {
       editor.insertBranch(value);
+    } else if (value == image && context.mounted) {
+      await addImage(context, editor);
     } else if (value == equation && context.mounted) {
       await insertEquation(context, editor);
     } else if (value == verse && context.mounted) {
@@ -241,6 +244,85 @@ class _InsertBar extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+IconData _iconOf(BranchType type) => switch (type) {
+  BranchType.choice => Icons.checklist_rtl,
+  BranchType.trueFalse => Icons.rule,
+  BranchType.fillBlank => Icons.more_horiz,
+  BranchType.explain => Icons.question_mark,
+  BranchType.problem => Icons.calculate_outlined,
+  BranchType.matching => Icons.compare_arrows,
+  BranchType.table => Icons.table_chart_outlined,
+  BranchType.poem => Icons.format_quote,
+  BranchType.passage || BranchType.verse => Icons.article_outlined,
+  BranchType.free => Icons.notes,
+};
+
+/// كل ما يُضاف، ظاهراً دفعة واحدة. يعيد القيمة المختارة.
+class _MoreSheet extends StatelessWidget {
+  const _MoreSheet(this.choices);
+
+  final List<(Object value, IconData icon, String label)> choices;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(8, 0, 8, 12),
+            child: Text(
+              'إضافة',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            ),
+          ),
+          GridView(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: scale > 1.35 ? 2 : 3,
+              mainAxisExtent: 44 + 44 * scale,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+            ),
+            children: [
+              for (final (value, icon, label) in choices)
+                Material(
+                  color: AppColors.tint,
+                  borderRadius: BorderRadius.circular(18),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => Navigator.of(context).pop(value),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(icon, size: 24, color: accentOf(context)),
+                          const SizedBox(height: 4),
+                          Text(
+                            label,
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13, height: 1.4),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

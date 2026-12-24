@@ -39,6 +39,7 @@ void main() {
     // «mg» في القانون متغيران، وبعد العدد وحدة.
     expect(nodes('w = mg').length, nodes('w = ab').length);
     expect((nodes('5 mg').last as MathSymbol).text, 'mg');
+    expect((nodes('\u2206').single as MathSymbol).text, 'Δ');
     expect((nodes('3,5').single as MathSymbol).text, '3,5');
   });
 

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../images/paper_images.dart';
 import '../state/home_controller.dart';
 import '../state/papers_store.dart';
 import '../styles/focus/focus_home.dart';
@@ -22,7 +25,16 @@ class WaraqatiRoot extends StatelessWidget {
       ChangeNotifierProvider<HomeController>(
         create: (_) => HomeController(prefs),
       ),
-      ChangeNotifierProvider<PapersStore>(create: (_) => PapersStore(prefs)),
+      ChangeNotifierProvider<PapersStore>(
+        create: (_) {
+          final store = PapersStore(prefs);
+          // ورقة لم تُقرأ قد تكون فيها صور، فلا نحذف شيئاً عندها.
+          if (store.unreadable == 0) {
+            unawaited(PaperImages.clean(store.imageIds));
+          }
+          return store;
+        },
+      ),
     ],
     child: const WaraqatiApp(),
   );

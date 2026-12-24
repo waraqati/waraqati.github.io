@@ -27,10 +27,92 @@ enum BranchType {
   poem('أبيات شعر'),
   passage('نص أو قطعة'),
   verse('آية أو حديث'),
-  matching('مطابقة');
+  matching('مطابقة بين عمودين'),
+  table('جدول');
 
   const BranchType(this.label);
   final String label;
+
+  /// اسم الفقرة الواحدة فيه، بصيغة الإضافة.
+  String get itemName => switch (this) {
+    BranchType.poem => 'بيت',
+    BranchType.matching => 'زوج',
+    BranchType.table => 'صف',
+    _ => 'فقرة',
+  };
+
+  bool get hasAnswerLines => switch (this) {
+    BranchType.choice ||
+    BranchType.trueFalse ||
+    BranchType.matching ||
+    BranchType.table => false,
+    _ => true,
+  };
+
+  /// الأنواع المرتبة في أعمدة لا مكان فيها لصورة تحت الفقرة.
+  bool get allowsImage => switch (this) {
+    BranchType.poem || BranchType.matching || BranchType.table => false,
+    _ => true,
+  };
+}
+
+/// مكان الصورة من نص فقرتها. الأسماء تُحفظ.
+enum ImagePlace {
+  center('وسط'),
+  right('يمين'),
+  left('يسار'),
+  beside('بجانب النص');
+
+  const ImagePlace(this.label);
+  final String label;
+}
+
+/// صورة في فقرة. الملف نفسه محفوظ خارج الورقة بالمعرّف [id].
+class ExamImage {
+  const ExamImage({
+    required this.id,
+    required this.ratio,
+    this.width = 0.5,
+    this.place = ImagePlace.center,
+  });
+
+  static ExamImage? fromJson(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    final id = _text(json['id']);
+    final ratio = _number(json['ratio']) ?? 0;
+    if (id.isEmpty || ratio <= 0) return null;
+    return ExamImage(
+      id: id,
+      ratio: ratio,
+      width: (_number(json['width']) ?? 0.5).clamp(minWidth, 1),
+      place: _enum(ImagePlace.values, json['place'], ImagePlace.center),
+    );
+  }
+
+  static const double minWidth = 0.15;
+
+  final String id;
+
+  /// الارتفاع إلى العرض.
+  final double ratio;
+
+  /// نسبة من عرض الورقة.
+  final double width;
+  final ImagePlace place;
+
+  ExamImage copy({double? width, ImagePlace? place}) => ExamImage(
+    id: id,
+    ratio: ratio,
+    width: width ?? this.width,
+    place: place ?? this.place,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'ratio': ratio,
+    'width': width,
+    'place': place.name,
+  };
 }
 
 final Random _random = Random();
@@ -41,7 +123,7 @@ String newId() =>
 
 /// فقرة واحدة داخل فرع، مثل «1- وحدة قياس القوة هي».
 class Question {
-  Question({String? id, this.text = '', List<String>? options})
+  Question({String? id, this.text = '', List<String>? options, this.image})
     : id = id ?? newId(),
       options = options ?? [];
 
@@ -49,16 +131,24 @@ class Question {
     id: _text(json['id'], orElse: newId),
     text: _text(json['text']),
     options: _list(json['options']).whereType<String>().toList(),
+    image: ExamImage.fromJson(json['image']),
   );
 
   final String id;
   String text;
   List<String> options;
+  ExamImage? image;
+
+  bool get isBlank =>
+      text.trim().isEmpty &&
+      image == null &&
+      options.every((o) => o.trim().isEmpty);
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'text': text,
     if (options.isNotEmpty) 'options': options,
+    'image': ?image?.toJson(),
   };
 }
 
@@ -72,6 +162,8 @@ class Branch {
     this.optionCount = 3,
     this.answerLines = 0,
     this.givenWords = '',
+    this.mix = 1,
+    this.headerRow = true,
     List<Question>? items,
   }) : id = id ?? newId(),
        items = items ?? [Question()];
@@ -90,6 +182,8 @@ class Branch {
       maxAnswerLines,
     ),
     givenWords: _text(json['givenWords']),
+    mix: _number(json['mix'])?.round() ?? 1,
+    headerRow: json['headerRow'] != false,
     items: _maps(json['items']).map(Question.fromJson).toList(),
   );
 
@@ -103,7 +197,7 @@ class Branch {
   String prompt;
   double? marks;
 
-  /// عدد الخيارات الظاهرة لكل فقرة. تقليله يخفي الزائد ولا يحذفه.
+  /// عدد الخيارات الظاهرة لكل فقرة، أو أعمدة الجدول. تقليله يخفي الزائد ولا يحذفه.
   int optionCount;
 
   /// أسطر منقطة بعد كل فقرة للإجابة.
@@ -111,15 +205,54 @@ class Branch {
 
   /// كلمات معطاة تظهر مع «أكمل الفراغ».
   String givenWords;
+
+  /// ترتيب العمود الثاني في «مطابقة»: صفر كما كُتب، وغيره خلطة بعينها.
+  /// الخلطة ثابتة، فلا تتغيّر الورقة بين المعاينة والطباعة.
+  int mix;
+
+  /// صف العناوين في الجدول.
+  bool headerRow;
   List<Question> items;
+
+  /// ترتيب طباعة العمود الثاني: موضع كل فقرة. يتجنب أن يبقى كل جواب أمام
+  /// سؤاله.
+  List<int> get mixed {
+    final order = [for (var i = 0; i < items.length; i++) i];
+    bool paired(int i) =>
+        items[i].text.trim().isNotEmpty &&
+        (items[i].options.firstOrNull ?? '').trim().isNotEmpty;
+    final pairs = [
+      for (final i in order)
+        if (paired(i)) i,
+    ];
+    if (mix == 0 || pairs.length < 2) return order;
+    // مولّد بسيط ثابت النتيجة على كل الأجهزة.
+    var seed = 7919 * mix.abs() + 31 * items.length;
+    int next(int limit) {
+      seed = seed * 48271 % 2147483647;
+      return seed % limit;
+    }
+
+    for (var attempt = 0; attempt < 20; attempt++) {
+      for (var i = order.length - 1; i > 0; i--) {
+        final j = next(i + 1);
+        final held = order[i];
+        order[i] = order[j];
+        order[j] = held;
+      }
+      final now = order.where(paired).toList();
+      if ([for (var i = 0; i < now.length; i++) now[i] == pairs[i]]
+          .contains(false)) {
+        break;
+      }
+    }
+    return order;
+  }
 
   bool get isBlank =>
       prompt.trim().isEmpty &&
       givenWords.trim().isEmpty &&
-      items.every(
-        (q) =>
-            q.text.trim().isEmpty && q.options.every((o) => o.trim().isEmpty),
-      );
+      items.every((q) => q.isBlank);
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -129,6 +262,8 @@ class Branch {
     'optionCount': optionCount,
     'answerLines': answerLines,
     'givenWords': givenWords,
+    if (mix != 1) 'mix': mix,
+    if (!headerRow) 'headerRow': false,
     'items': [for (final item in items) item.toJson()],
   };
 }
@@ -244,6 +379,12 @@ class ExamDraft {
   final DateTime createdAt;
   DateTime updatedAt;
   List<ExamQuestion> questions;
+
+  Set<String> get imageIds => {
+    for (final question in questions)
+      for (final branch in question.branches)
+        for (final item in branch.items) ?item.image?.id,
+  };
 
   String get displayTitle =>
       title.trim().isEmpty ? 'ورقة بلا عنوان' : title.trim();

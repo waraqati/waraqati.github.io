@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
+import '../../images/stored_image.dart';
 import '../../models/exam.dart';
 import '../../models/exam_labels.dart';
 import '../../state/paper_editor.dart';
 import '../../widgets/bound_field.dart';
 import '../../widgets/rich_label.dart';
 import 'branch_sheet.dart';
+import 'image_flow.dart';
 
 /// السؤال الظاهر: عنوان اختياري، ثم الفروع وفقراتها.
 class QuestionView extends StatelessWidget {
@@ -124,9 +126,9 @@ class _BranchView extends StatelessWidget {
       if (branch.type == BranchType.fillBlank &&
           branch.givenWords.trim().isNotEmpty)
         ('الكلمات: ', branch.givenWords.trim()),
-      if (branch.answerLines > 0 &&
-          branch.type != BranchType.choice &&
-          branch.type != BranchType.trueFalse)
+      if (branch.type == BranchType.matching && branch.mix != 0)
+        ('', 'العمود الثاني يُخلط عند الطباعة'),
+      if (branch.answerLines > 0 && branch.type.hasAnswerLines)
         ('أسطر الإجابة: ', '${branch.answerLines}'),
     ];
     return Padding(
@@ -186,14 +188,17 @@ class _BranchView extends StatelessWidget {
               ),
             ),
           ),
-          for (var i = 0; i < branch.items.length; i++)
-            _ItemView(
-              key: ValueKey(branch.items[i].id),
-              editor: editor,
-              labels: labels,
-              branch: branch,
-              index: i,
-            ),
+          if (branch.type == BranchType.table)
+            _TableView(editor: editor, labels: labels, branch: branch)
+          else
+            for (var i = 0; i < branch.items.length; i++)
+              _ItemView(
+                key: ValueKey(branch.items[i].id),
+                editor: editor,
+                labels: labels,
+                branch: branch,
+                index: i,
+              ),
           // أثناء الكتابة يكون الزر نفسه في الشريط السفلي.
           if (editor.active == null)
             Align(
@@ -201,7 +206,7 @@ class _BranchView extends StatelessWidget {
               child: TextButton.icon(
                 onPressed: () => editor.addItem(branch),
                 icon: const Icon(Icons.add),
-                label: const Text('فقرة'),
+                label: Text(branch.type.itemName),
               ),
             ),
         ],
@@ -251,7 +256,7 @@ class _ItemView extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (type != BranchType.free)
+                  if (type != BranchType.free && type != BranchType.passage)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(
                         top: 6,
@@ -308,13 +313,15 @@ class _ItemView extends StatelessWidget {
                     ),
                 ],
               ),
-              if (type == BranchType.poem)
+              if (type == BranchType.poem || type == BranchType.matching)
                 _OptionView(
                   key: ValueKey('${item.id}.second'),
                   editor: editor,
                   item: item,
                   index: 0,
-                  hint: 'العجز (الشطر الثاني)',
+                  hint: type == BranchType.poem
+                      ? 'العجز (الشطر الثاني)'
+                      : 'ما يطابقه في العمود الثاني',
                 ),
               if (type == BranchType.choice)
                 for (var i = 0; i < branch.optionCount; i++)
@@ -325,6 +332,21 @@ class _ItemView extends StatelessWidget {
                     index: i,
                     letter: labels.letter(i),
                   ),
+              if (item.image case final image? when type.allowsImage)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 8),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Tooltip(
+                      message: 'خيارات الصورة',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => showImageSheet(context, editor, item.id),
+                        child: StoredImage(image, maxHeight: 130),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -339,6 +361,8 @@ class _ItemView extends StatelessWidget {
     BranchType.fillBlank => 'الجملة، وزر «فراغ» يضيف النقاط',
     BranchType.problem => 'نص المسألة',
     BranchType.poem => 'الصدر (الشطر الأول)',
+    BranchType.matching => 'من العمود الأول',
+    BranchType.passage => 'اكتب النص أو القطعة',
     _ => 'اكتب الفقرة',
   };
 }
@@ -407,4 +431,92 @@ class _OptionView extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// الجدول كما هو، وكل خلية حقل. الخلية الأولى نص الفقرة، والبقية خياراتها.
+class _TableView extends StatelessWidget {
+  const _TableView({
+    required this.editor,
+    required this.labels,
+    required this.branch,
+  });
+
+  final PaperEditor editor;
+  final ExamLabels labels;
+  final Branch branch;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final columns = branch.optionCount;
+      // أضيق من ذلك لا يُكتب فيه، فيُمرَّر الجدول أفقياً.
+      final cell = ((box.maxWidth - 2) / columns).clamp(112.0, 400.0);
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: Table(
+            border: TableBorder.all(
+              color: AppColors.line,
+              width: 1.4,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            defaultColumnWidth: FixedColumnWidth(cell),
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+            children: [
+              for (final (row, item) in branch.items.indexed)
+                TableRow(
+                  key: ValueKey(item.id),
+                  decoration: BoxDecoration(
+                    color: editor.active?.id == item.id
+                        ? AppColors.tint
+                        : row == 0 && branch.headerRow
+                        ? Color.lerp(AppColors.surface, accentOf(context), 0.14)
+                        : AppColors.surface,
+                  ),
+                  children: [
+                    for (var c = 0; c < columns; c++) _cell(item, row, c),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget _cell(Question item, int row, int column) {
+    void write(String v) => column == 0
+        ? editor.edit(field: item.id, () => item.text = v)
+        : editor.setOption(item, column - 1, v);
+    final value = column == 0
+        ? item.text
+        : column - 1 < item.options.length
+        ? item.options[column - 1]
+        : '';
+    final title = row == 0 && branch.headerRow;
+    return Padding(
+      key: ValueKey('${item.id}.cell$column'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: BoundField(
+        value: value,
+        multiline: true,
+        rich: true,
+        textDirection: labels.english ? TextDirection.ltr : TextDirection.rtl,
+        requestFocus: column == 0 && editor.focusRequest == item.id,
+        onFocus: (text, focused) => editor.setActive(
+          ActiveField(item.id, text, write),
+          focused: focused,
+        ),
+        onChanged: write,
+        style: TextStyle(
+          fontSize: 16,
+          height: 1.5,
+          fontWeight: title ? FontWeight.w700 : null,
+          color: AppColors.ink,
+        ),
+        decoration: bareDecoration(title ? 'عنوان' : ''),
+      ),
+    );
+  }
 }

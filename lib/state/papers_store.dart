@@ -45,6 +45,11 @@ class PapersStore extends ChangeNotifier {
   int countOf(Subject subject) =>
       _papers.values.where((p) => p.subject == subject).length;
 
+  /// معرّفات الصور المستعملة في كل الأوراق.
+  Set<String> get imageIds => {
+    for (final paper in _papers.values) ...paper.imageIds,
+  };
+
   ExamDraft? byId(String id) => _papers[id];
 
   List<ExamDraft> list({required PaperSort sort, String query = ''}) {

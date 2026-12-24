@@ -7,14 +7,17 @@ import '../../state/paper_editor.dart';
 import '../../widgets/bound_field.dart';
 import 'typing_bar.dart';
 
-/// الأنواع التي يدعمها المحرر الآن. البقية تحتاج أدوات خاصة وتأتي لاحقاً.
+/// أنواع الفروع المعروضة. الآيات تُدرج داخل أي نص، فلا نوع مستقلاً لها.
 const List<BranchType> kBasicTypes = [
   BranchType.choice,
   BranchType.trueFalse,
   BranchType.fillBlank,
   BranchType.explain,
   BranchType.problem,
+  BranchType.matching,
+  BranchType.table,
   BranchType.poem,
+  BranchType.passage,
   BranchType.free,
 ];
 
@@ -196,7 +199,37 @@ class _BranchTools extends StatelessWidget {
               max: Branch.maxOptions,
               onChanged: (v) => editor.edit(() => branch.optionCount = v),
             ),
-          if (type != BranchType.choice && type != BranchType.trueFalse)
+          if (type == BranchType.table) ...[
+            _Stepper(
+              label: 'عدد الأعمدة',
+              value: branch.optionCount,
+              min: 2,
+              max: Branch.maxOptions,
+              onChanged: (v) => editor.edit(() => branch.optionCount = v),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('الصف الأول عناوين'),
+              value: branch.headerRow,
+              onChanged: (v) => editor.edit(() => branch.headerRow = v),
+            ),
+          ],
+          if (type == BranchType.matching) ...[
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('خلط العمود الثاني'),
+              subtitle: const Text('اكتب كل زوج صحيحاً، والتطبيق يخلط الطباعة'),
+              value: branch.mix != 0,
+              onChanged: (v) => editor.edit(() => branch.mix = v ? 1 : 0),
+            ),
+            if (branch.mix != 0)
+              _Row(
+                icon: Icons.shuffle,
+                label: 'خلطة أخرى',
+                onTap: () => editor.edit(() => branch.mix++),
+              ),
+          ],
+          if (type.hasAnswerLines)
             _Stepper(
               label: 'أسطر الإجابة لكل فقرة',
               value: branch.answerLines,

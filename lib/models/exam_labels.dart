@@ -68,6 +68,7 @@ class ExamLabels {
     BranchType.passage => english ? 'Read the passage' : 'اقرأ النص الآتي',
     BranchType.verse => english ? 'Read the text' : 'اقرأ النص الكريم',
     BranchType.matching => english ? 'Match the columns' : 'صل بين العمودين',
+    BranchType.table => english ? 'Complete the table' : 'أكمل الجدول الآتي',
   };
 }
 

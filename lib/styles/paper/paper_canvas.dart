@@ -13,6 +13,7 @@ import '../../pdf/pdf_fonts.dart';
 import '../../state/paper_editor.dart';
 import '../../widgets/bound_field.dart';
 import '../focus/branch_sheet.dart';
+import '../focus/image_flow.dart';
 import 'paper_target.dart';
 
 /// نمط الورقة: الورقة كما ستُطبع، وكل سطر فيها يُعدَّل بالضغط عليه.
@@ -190,6 +191,14 @@ class _PaperCanvasState extends State<PaperCanvas> with WidgetsBindingObserver {
   void _choose(String id) {
     if (id == PaperSpot.header || id == PaperSpot.footer) {
       widget.onInfo();
+      return;
+    }
+    if (PaperSpot.itemOfImage(id) case final item?) {
+      final owner = PaperTarget.find(_editor, item);
+      if (owner == null) return;
+      setState(() => _target = null);
+      if (owner.question != _editor.index) _editor.show(owner.question);
+      unawaited(showImageSheet(context, _editor, item));
       return;
     }
     final target = PaperTarget.find(_editor, id);
@@ -414,6 +423,7 @@ class _PaperCanvasState extends State<PaperCanvas> with WidgetsBindingObserver {
   String _name(String id) {
     if (id == PaperSpot.header) return 'ترويسة الورقة';
     if (id == PaperSpot.footer) return 'تذييل الورقة';
+    if (PaperSpot.itemOfImage(id) != null) return 'صورة';
     final target = PaperTarget.find(_editor, id);
     return target == null
         ? ''

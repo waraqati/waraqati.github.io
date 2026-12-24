@@ -78,6 +78,8 @@ class PaperTarget {
               label: switch (branch.type) {
                 BranchType.free => 'نص السؤال',
                 BranchType.poem => 'صدر البيت ${i + 1}',
+                BranchType.matching => 'العمود الأول، ${i + 1}',
+                BranchType.table => 'الصف ${i + 1}، الخانة 1',
                 _ => 'الفقرة ${i + 1}',
               },
               value: item.text,
@@ -92,9 +94,12 @@ class PaperTarget {
               id: id,
               fieldId: item.id,
               question: n,
-              label: branch.type == BranchType.poem
-                  ? 'عجز البيت ${i + 1}'
-                  : 'الخيار ${labels.letter(o)}',
+              label: switch (branch.type) {
+                BranchType.poem => 'عجز البيت ${i + 1}',
+                BranchType.matching => 'ما يطابق ${i + 1} في العمود الثاني',
+                BranchType.table => 'الصف ${i + 1}، الخانة ${o + 2}',
+                _ => 'الخيار ${labels.letter(o)}',
+              },
               value: o < item.options.length ? item.options[o] : '',
               branch: branch,
               write: (v) {
