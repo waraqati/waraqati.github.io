@@ -34,6 +34,20 @@ Future<void> main() async {
       'STIX Two Math',
     ], await rootBundle.loadString('assets/math/OFL.txt'));
   });
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const [
+      'Amiri Quran',
+    ], await rootBundle.loadString('assets/quran/AmiriQuran-OFL.txt'));
+    yield LicenseEntryWithLineBreaks(const [
+      'Tanzil Quran Text (tanzil.net)',
+    ], await rootBundle.loadString('assets/quran/Tanzil-LICENSE.txt'));
+    yield const LicenseEntryWithLineBreaks(
+      ['quran-text search index (quran.ws)'],
+      'Imlaei search text from the quran-text dataset, @quran.ws/text.\n\n'
+      'Creative Commons Attribution 4.0 International.\n'
+      'https://creativecommons.org/licenses/by/4.0/',
+    );
+  });
   final prefs = await SharedPreferences.getInstance();
   runApp(WaraqatiRoot(prefs: prefs));
 }

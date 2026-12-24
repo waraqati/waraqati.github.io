@@ -165,17 +165,28 @@ class _InsertBar extends StatelessWidget {
   Future<void> _more(BuildContext context) async {
     // المواد التي لا تحتاج المعادلات عادةً تجدها هنا.
     const equation = 'equation';
+    const verse = 'verse';
     final value = await pickOne<Object>(
       context,
       title: 'إضافة',
-      values: [...kBasicTypes, if (!editor.paper.subject.usesMath) equation],
-      label: (v) => v is BranchType ? v.label : 'معادلة رياضية',
+      values: [
+        ...kBasicTypes,
+        if (!editor.paper.subject.usesQuran) verse,
+        if (!editor.paper.subject.usesMath) equation,
+      ],
+      label: (v) => v is BranchType
+          ? v.label
+          : v == verse
+          ? 'آية قرآنية'
+          : 'معادلة رياضية',
       current: '',
     );
     if (value is BranchType) {
       editor.insertBranch(value);
     } else if (value == equation && context.mounted) {
       await insertEquation(context, editor);
+    } else if (value == verse && context.mounted) {
+      await insertVerse(context, editor);
     }
   }
 
@@ -195,6 +206,12 @@ class _InsertBar extends StatelessWidget {
                   icon: Icons.functions,
                   label: 'معادلة',
                   onTap: () => insertEquation(context, editor),
+                ),
+              if (editor.paper.subject.usesQuran)
+                _InsertButton(
+                  icon: Icons.menu_book_outlined,
+                  label: 'آية',
+                  onTap: () => insertVerse(context, editor),
                 ),
               _InsertButton(
                 icon: Icons.checklist_rtl,

@@ -13,7 +13,12 @@ extension SubjectMath on Subject {
   };
 }
 
-/// مواضع المعادلات في النص، مع علامتي الفتح والإغلاق.
+/// المواد التي يظهر فيها زر الآيات مباشرة. البقية تجده في «المزيد».
+extension SubjectQuran on Subject {
+  bool get usesQuran => this == Subject.islamic || this == Subject.arabic;
+}
+
+/// مواضع المعادلات في النص (والآيات، فهي كتل مثلها)، مع علامتي الفتح والإغلاق.
 List<(int start, int end, String source)> equationsIn(String text) => [
   if (text.contains(equationOpen))
     for (final m in equationPattern.allMatches(text)) (m.start, m.end, m[1]!),

@@ -98,6 +98,8 @@ class _BoundFieldState extends State<BoundField> {
     decoration: widget.decoration,
     style: widget.style,
     textDirection: widget.textDirection,
+    // يكبر السطر مع كسر طويل أو آية بدل أن يتداخل مع ما فوقه.
+    strutStyle: widget.rich ? StrutStyle.disabled : null,
     minLines: 1,
     maxLines: widget.multiline ? null : 1,
     keyboardType:

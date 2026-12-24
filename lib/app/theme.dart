@@ -168,6 +168,11 @@ ThemeData _buildTheme(Color accent) {
 
   return ThemeData(
     colorScheme: scheme,
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: accent,
+      selectionHandleColor: accent,
+      selectionColor: accent.withValues(alpha: 0.28),
+    ),
     fontFamily: 'Alexandria',
     scaffoldBackgroundColor: AppColors.background,
     appBarTheme: AppBarTheme(

@@ -116,14 +116,21 @@ class _TypingBarState extends State<TypingBar> {
               onTap: _insertBlank,
               child: const _ToolText('فراغ', size: 14),
             ),
-          if (_editor.paper.subject.usesMath || _editor.equationAtCaret != null)
+          if (_editor.paper.subject.usesMath || equationNear(_editor) != null)
             _Tool(
-              tip: _editor.equationAtCaret == null
+              tip: equationNear(_editor) == null
                   ? 'إدراج معادلة'
                   : 'تعديل المعادلة',
-              selected: _editor.equationAtCaret != null,
+              selected: equationNear(_editor) != null,
               onTap: () => insertEquation(context, _editor),
               child: const _ToolText('√x', ltr: true),
+            ),
+          if (_editor.paper.subject.usesQuran || verseNear(_editor) != null)
+            _Tool(
+              tip: verseNear(_editor) == null ? 'إدراج آية' : 'تعديل الآية',
+              selected: verseNear(_editor) != null,
+              onTap: () => insertVerse(context, _editor),
+              child: const _ToolText('﴿آية﴾', size: 14),
             ),
           _Tool(
             tip: 'الخط والحجم واللون',
@@ -338,6 +345,12 @@ class _TypingBarState extends State<TypingBar> {
               Icons.functions,
               'معادلة',
               () => insertEquation(context, _editor),
+            ),
+          if (!_editor.paper.subject.usesQuran)
+            action(
+              Icons.menu_book_outlined,
+              'آية',
+              () => insertVerse(context, _editor),
             ),
           action(
             Icons.delete_outline,

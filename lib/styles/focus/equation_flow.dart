@@ -1,20 +1,50 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../math/equations.dart';
+import '../../quran/quran_ref.dart';
 import '../../screens/equation_screen.dart';
+import '../../screens/quran_screen.dart';
 import '../../state/paper_editor.dart';
 
-/// يدرج معادلة مكان المؤشر، أو يعدّل المعادلة الملاصقة له.
+/// المعادلة أو الآية الملاصقة للمؤشر.
+(int, int, String)? equationNear(PaperEditor editor) {
+  final found = editor.equationAtCaret;
+  return found == null || QuranRef.parse(found.$3) != null ? null : found;
+}
+
+(int, int, String)? verseNear(PaperEditor editor) {
+  final found = editor.equationAtCaret;
+  return found == null || QuranRef.parse(found.$3) == null ? null : found;
+}
+
+Future<void> insertEquation(BuildContext context, PaperEditor editor) =>
+    _insert(
+      editor,
+      equationNear(editor),
+      (source) =>
+          editEquation(context, subject: editor.paper.subject, source: source),
+    );
+
+Future<void> insertVerse(BuildContext context, PaperEditor editor) => _insert(
+  editor,
+  verseNear(editor),
+  (source) => pickVerse(context, source: source),
+);
+
+/// يدرج كتلة مكان المؤشر، أو يعدّل [existing] الملاصقة له.
 ///
 /// بلا مؤشر تُضاف إلى آخر فقرة في السؤال الظاهر.
-Future<void> insertEquation(BuildContext context, PaperEditor editor) async {
+Future<void> _insert(
+  PaperEditor editor,
+  (int, int, String)? existing,
+  Future<String?> Function(String? source) open,
+) async {
   final field = editor.active;
-  final existing = editor.equationAtCaret;
   final String text;
   final int from;
   final int to;
   if (field != null) {
-    // يُحفظ المكان الآن، لأن فتح شاشة المعادلة يُفقد الحقل مؤشره.
+    // يُحفظ المكان الآن، لأن فتح شاشة أخرى يُفقد الحقل مؤشره.
     final value = field.text.value;
     text = value.text;
     final selection = value.selection.isValid
@@ -26,14 +56,10 @@ Future<void> insertEquation(BuildContext context, PaperEditor editor) async {
     text = editor.question.branches.last.items.last.text;
     from = to = text.length;
   }
-  final result = await editEquation(
-    context,
-    subject: editor.paper.subject,
-    source: existing?.$3,
-  );
+  final result = await open(existing?.$3);
   if (result == null) return;
   final piece = result.isEmpty ? '' : wrapEquation(result);
-  // مسافة تفصل المعادلة عن الكلمة قبلها.
+  // مسافة تفصل الكتلة عن الكلمة قبلها.
   final gap =
       piece.isNotEmpty &&
           existing == null &&

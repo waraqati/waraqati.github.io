@@ -5,8 +5,11 @@ import 'package:pdf/pdf.dart';
 import '../math/math_layout.dart';
 import '../models/print_style.dart';
 import '../models/rich_text.dart';
+import '../quran/quran.dart';
+import '../quran/quran_ref.dart';
 import 'arabic_shaper.dart';
 import 'pdf_fonts.dart';
+import 'quran_shapes.dart';
 
 class TextSpec {
   const TextSpec(this.size, {this.bold = false});
@@ -221,18 +224,28 @@ class TextLayout {
     var used = 0;
     final out = <TextLine>[];
     for (final runs in paragraphs) {
-      final clusters = shape(runs);
+      final clusters = <Cluster>[];
       final boxes = <int, MathBox>{};
-      for (final c in clusters) {
+      final words = <int, QuranWord>{};
+      for (final c in shape(runs)) {
+        clusters.add(c);
         if (c.original != equationMark.codeUnitAt(0) ||
             used >= equations.length) {
+          continue;
+        }
+        final verse = QuranRef.parse(equations[used]);
+        if (verse != null) {
+          clusters
+            ..removeLast()
+            ..addAll(_verse(verse, c.style, words));
+          used++;
           continue;
         }
         c.equation = used;
         boxes[used] = _math.equation(equations[used], inks[c.style].size);
         used++;
       }
-      out.addAll(_paragraph(clusters, boxes, inks, spec, maxWidth));
+      out.addAll(_paragraph(clusters, boxes, words, inks, spec, maxWidth));
     }
     return out;
   }
@@ -240,7 +253,38 @@ class TextLayout {
   TextLine line(String rich, TextSpec spec) =>
       lines(rich.replaceAll('\n', ' '), spec, double.infinity).first;
 
-  double _advance(Cluster c, List<_Ink> inks, Map<int, MathBox> boxes) {
+  /// كلمات الآية كتلاً مفردة، فينكسر السطر بينها لا في وسطها.
+  List<Cluster> _verse(QuranRef ref, int style, Map<int, QuranWord> words) {
+    final shapes = fonts.quran;
+    if (shapes == null || !shapes.quran.contains(ref)) return const [];
+    final out = <Cluster>[];
+    final pieces = shapes.quran.pieces(ref);
+    // ارتفاع واحد لكل أسطر الآية، كي لا تتفاوت المسافات بينها.
+    final pauses = pieces.any((p) => p.any(Quran.hasPause));
+    for (final parts in pieces) {
+      if (out.isNotEmpty) out.add(Cluster(0x20, style: style));
+      // ألف: لأن اتجاه الكلمة من اليمين.
+      final word = Cluster(0x627, style: style)..equation = -1 - words.length;
+      words[word.equation!] = shapes.word(parts, pauses: pauses);
+      out.add(word);
+    }
+    if (ref.name) {
+      out.addAll(shape([(' [${shapes.quran.title(ref)}]', style)]));
+    }
+    return out;
+  }
+
+  /// خط المصحف أصغر رسماً من خطوط الورقة بالحجم نفسه.
+  static const double _verseScale = 1.12;
+
+  double _advance(
+    Cluster c,
+    List<_Ink> inks,
+    Map<int, MathBox> boxes,
+    Map<int, QuranWord> words,
+  ) {
+    final word = words[c.equation];
+    if (word != null) return word.width * inks[c.style].size * _verseScale;
     final box = boxes[c.equation];
     if (box != null) return box.width;
     final rune = displayRune(c);
@@ -252,6 +296,7 @@ class TextLayout {
   List<TextLine> _paragraph(
     List<Cluster> all,
     Map<int, MathBox> boxes,
+    Map<int, QuranWord> words,
     List<_Ink> inks,
     TextSpec spec,
     double maxWidth,
@@ -267,7 +312,7 @@ class TextLayout {
       var end = start;
       int? space;
       while (end < all.length) {
-        width += _advance(all[end], inks, boxes);
+        width += _advance(all[end], inks, boxes, words);
         if (width > maxWidth && !all[end].isSpace && end > start) break;
         if (all[end].isSpace) space = end;
         end++;
@@ -278,7 +323,7 @@ class TextLayout {
       while (last > start && all[last - 1].isSpace) {
         last--;
       }
-      out.add(_build(all.sublist(start, last), inks, boxes));
+      out.add(_build(all.sublist(start, last), inks, boxes, words));
       start = end;
       while (start < all.length && all[start].isSpace) {
         start++;
@@ -301,6 +346,7 @@ class TextLayout {
     List<Cluster> logical,
     List<_Ink> inks,
     Map<int, MathBox> boxes,
+    Map<int, QuranWord> words,
   ) {
     final formulas = <_Formula>[];
     var up = 0.0;
@@ -325,6 +371,33 @@ class TextLayout {
 
     for (final c in visualOrder(logical)) {
       final ink = inks[c.style];
+      final word = words[c.equation];
+      if (word != null) {
+        flush();
+        face = null;
+        style = -1;
+        final size = ink.size * _verseScale;
+        final verse = _Ink(size, false, false, ink.color, null);
+        for (final (rune, dx, dy) in word.glyphs) {
+          pieces.add(
+            _Piece(
+              fonts.quranFace!,
+              verse,
+              String.fromCharCode(rune),
+              x + dx * size,
+              dy * size,
+            ),
+          );
+        }
+        final width = word.width * size;
+        if (ink.underline) rules.add((x, x + width, ink));
+        tallest = math.max(tallest, ink.size);
+        up = math.max(up, size * word.up);
+        down = math.max(down, size * 0.72);
+        x += width;
+        runStart = x;
+        continue;
+      }
       final box = boxes[c.equation];
       if (box != null) {
         flush();

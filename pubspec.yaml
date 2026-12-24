@@ -26,6 +26,7 @@ flutter:
     - assets/fonts/Alexandria-OFL.txt
     - assets/pdf/
     - assets/math/
+    - assets/quran/
   fonts:
     - family: WaraqatiMath
       fonts:

@@ -75,9 +75,11 @@ class PaperTarget {
             return PaperTarget(
               id: id,
               question: n,
-              label: branch.type == BranchType.free
-                  ? 'نص السؤال'
-                  : 'الفقرة ${i + 1}',
+              label: switch (branch.type) {
+                BranchType.free => 'نص السؤال',
+                BranchType.poem => 'صدر البيت ${i + 1}',
+                _ => 'الفقرة ${i + 1}',
+              },
               value: item.text,
               branch: branch,
               multiline: true,
@@ -90,7 +92,9 @@ class PaperTarget {
               id: id,
               fieldId: item.id,
               question: n,
-              label: 'الخيار ${labels.letter(o)}',
+              label: branch.type == BranchType.poem
+                  ? 'عجز البيت ${i + 1}'
+                  : 'الخيار ${labels.letter(o)}',
               value: o < item.options.length ? item.options[o] : '',
               branch: branch,
               write: (v) {

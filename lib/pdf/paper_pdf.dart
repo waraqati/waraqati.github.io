@@ -78,9 +78,9 @@ Future<PaperPdf> buildPaperPdf(
           band.height / sheet.height,
         );
         // أسطر النص الواحد مكان واحد.
-        final last = spots.lastOrNull;
-        if (last != null && last.page == i && last.id == id) {
-          spots.last = PaperSpot(i, id, last.area.expandToInclude(area));
+        final at = spots.lastIndexWhere((s) => s.id == id);
+        if (at >= 0 && spots[at].page == i) {
+          spots[at] = PaperSpot(i, id, spots[at].area.expandToInclude(area));
         } else {
           spots.add(PaperSpot(i, id, area));
         }
@@ -596,6 +596,13 @@ class _PaperBuilder {
       }
     }
 
+    if (branch.type == BranchType.poem) {
+      groups.addAll(_poem(branch));
+      if (groups.isEmpty) return head.isEmpty ? [] : [head];
+      groups.first.insertAll(0, head);
+      return groups;
+    }
+
     var number = 0;
     for (final item in branch.items) {
       final written = item.text.trim();
@@ -657,6 +664,69 @@ class _PaperBuilder {
     if (groups.isEmpty) return head.isEmpty ? [] : [head];
     groups.first.insertAll(0, head);
     return groups;
+  }
+
+  /// الأبيات: الصدر في عمود والعجز في عمود مقابل. العمودان بعرض أطول شطر،
+  /// فتصطف الأبيات تحت بعضها في وسط الورقة.
+  List<List<_Band>> _poem(Branch branch) {
+    const gap = 26.0;
+    const room = (_width - gap) / 2;
+    final verses = <(String, String, List<TextLine>, List<TextLine>)>[];
+    for (final item in branch.items) {
+      final first = item.text.trim();
+      final second = (item.options.firstOrNull ?? '').trim();
+      if (first.isEmpty && second.isEmpty && !draft) continue;
+      verses.add((
+        item.id,
+        PaperSpot.option(item, 0),
+        layout.lines(
+          first.isEmpty ? _hint('الصدر', 'First half') : first,
+          body,
+          room,
+        ),
+        layout.lines(
+          second.isEmpty ? _hint('العجز', 'Second half') : second,
+          body,
+          room,
+        ),
+      ));
+    }
+    final column = verses
+        .expand((v) => [...v.$3, ...v.$4])
+        .fold(size * 8, (w, l) => math.max(w, l.width));
+    final start = (_width - column * 2 - gap) / 2;
+    final other = start + column + gap;
+    return [
+      for (final (id, secondId, first, second) in verses)
+        [
+          for (var i = 0; i < math.max(first.length, second.length); i++)
+            _Band(
+              math.max(
+                i < first.length ? first[i].height : 0,
+                i < second.length ? second[i].height : 0,
+              ),
+              (canvas, top) {
+                final a = i < first.length ? first[i] : null;
+                final b = i < second.length ? second[i] : null;
+                if (a != null) _text(canvas, a, start, top, beside: b);
+                if (b != null) _text(canvas, b, other, top, beside: a);
+              },
+              [
+                (id, _left(start, column), column),
+                (secondId, _left(other, column), column),
+              ],
+            ),
+          _gap(0.25),
+        ],
+      if (branch.answerLines > 0)
+        [
+          for (var i = 0; i < branch.answerLines; i++)
+            _Band(
+              size * 1.9,
+              (canvas, top) => _dots(canvas, 4, _width - 4, top - size * 1.6),
+            ),
+        ],
+    ];
   }
 
   late final double _hang = size * 1.75;

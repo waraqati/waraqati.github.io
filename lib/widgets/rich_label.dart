@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app/theme.dart';
-import '../math/math_view.dart';
 import '../models/rich_text.dart';
+import 'inline_piece.dart';
 import 'print_fonts.dart';
 
 /// نص منسّق للقراءة فقط. يتجاهل الأحجام الخاصة، فمكانها المعاينة.
@@ -32,9 +32,9 @@ class RichLabel extends StatelessWidget {
           spans.add(
             WidgetSpan(
               alignment: PlaceholderAlignment.middle,
-              child: MathView(
+              child: InlinePiece(
                 parse.equations[next++].$3,
-                size: (style.fontSize ?? 15) * 1.1,
+                size: style.fontSize ?? 15,
                 color: look.color ?? style.color ?? AppColors.ink,
               ),
             ),

@@ -308,6 +308,14 @@ class _ItemView extends StatelessWidget {
                     ),
                 ],
               ),
+              if (type == BranchType.poem)
+                _OptionView(
+                  key: ValueKey('${item.id}.second'),
+                  editor: editor,
+                  item: item,
+                  index: 0,
+                  hint: 'العجز (الشطر الثاني)',
+                ),
               if (type == BranchType.choice)
                 for (var i = 0; i < branch.optionCount; i++)
                   _OptionView(
@@ -330,6 +338,7 @@ class _ItemView extends StatelessWidget {
     BranchType.trueFalse => 'العبارة',
     BranchType.fillBlank => 'الجملة، وزر «فراغ» يضيف النقاط',
     BranchType.problem => 'نص المسألة',
+    BranchType.poem => 'الصدر (الشطر الأول)',
     _ => 'اكتب الفقرة',
   };
 }
@@ -340,13 +349,17 @@ class _OptionView extends StatelessWidget {
     required this.editor,
     required this.item,
     required this.index,
-    required this.letter,
+    this.letter,
+    this.hint,
   });
 
   final PaperEditor editor;
   final Question item;
   final int index;
-  final String letter;
+
+  /// null لعجز البيت.
+  final String? letter;
+  final String? hint;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -359,18 +372,19 @@ class _OptionView extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.only(top: 6, end: 8),
-          child: Text(
-            '$letter)',
-            style: TextStyle(
-              fontSize: 16,
-              height: 1.6,
-              fontWeight: FontWeight.w600,
-              color: AppColors.muted,
+        if (letter != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(top: 6, end: 8),
+            child: Text(
+              '$letter)',
+              style: TextStyle(
+                fontSize: 16,
+                height: 1.6,
+                fontWeight: FontWeight.w600,
+                color: AppColors.muted,
+              ),
             ),
           ),
-        ),
         Expanded(
           child: BoundField(
             value: index < item.options.length ? item.options[index] : '',
@@ -387,7 +401,7 @@ class _OptionView extends StatelessWidget {
             ),
             onChanged: (v) => editor.setOption(item, index, v),
             style: TextStyle(fontSize: 16, height: 1.6, color: AppColors.ink),
-            decoration: bareDecoration('الخيار ${index + 1}'),
+            decoration: bareDecoration(hint ?? 'الخيار ${index + 1}'),
           ),
         ),
       ],

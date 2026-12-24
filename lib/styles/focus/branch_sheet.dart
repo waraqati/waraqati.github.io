@@ -14,6 +14,7 @@ const List<BranchType> kBasicTypes = [
   BranchType.fillBlank,
   BranchType.explain,
   BranchType.problem,
+  BranchType.poem,
   BranchType.free,
 ];
 

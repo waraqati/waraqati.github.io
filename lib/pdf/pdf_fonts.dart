@@ -4,7 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 
 import '../models/exam.dart';
+import '../math/math_parser.dart';
 import '../models/print_style.dart';
+import '../quran/quran_ref.dart';
+import 'quran_shapes.dart';
 
 class _FamilyFiles {
   const _FamilyFiles(this.regular, this.bold, this.marks);
@@ -21,7 +24,13 @@ class _FamilyFiles {
 
 /// ملفات الخطوط كما تُقرأ من الحزمة. كل خط يُحمّل مرة واحدة.
 class PdfFontFiles {
-  PdfFontFiles._(this._main, this._others, this._symbols, this._math);
+  PdfFontFiles._(
+    this._main,
+    this._others,
+    this._symbols,
+    this._math,
+    this._quran,
+  );
 
   static final Map<PrintFont, _FamilyFiles> _families = {};
   static ByteData? _symbolsFile;
@@ -31,6 +40,7 @@ class PdfFontFiles {
   static Future<PdfFontFiles> load([
     PrintFont font = PrintFont.cairo,
     Iterable<PrintFont> others = const [],
+    bool quran = false,
   ]) async {
     // بالتتابع: Future.wait لا يعمل مع المستقبلات المتزامنة لحزمة الملفات.
     final main = await _family(font);
@@ -43,6 +53,7 @@ class PdfFontFiles {
       extra,
       _symbolsFile ??= await rootBundle.load('assets/pdf/Symbols.ttf'),
       _mathFile ??= await rootBundle.load('assets/math/WaraqatiMath.ttf'),
+      quran ? await QuranShapes.load() : null,
     );
   }
 
@@ -51,7 +62,7 @@ class PdfFontFiles {
     return load(paper.style.font, [
       for (final font in PrintFont.values)
         if (text.contains('[[@${font.name}:')) font,
-    ]);
+    ], text.contains('$equationOpen${QuranRef.prefix}'));
   }
 
   static Future<_FamilyFiles> _family(PrintFont font) async {
@@ -74,6 +85,7 @@ class PdfFontFiles {
   final Map<PrintFont, _FamilyFiles> _others;
   final ByteData _symbols;
   final ByteData _math;
+  final QuranShapes? _quran;
 
   PdfFonts attach(PdfDocument document) => PdfFonts(
     _main.attach(document),
@@ -83,6 +95,10 @@ class PdfFontFiles {
     },
     FontFace(PdfTtfFont(document, _symbols), null),
     FontFace(PdfTtfFont(document, _math), null),
+    quran: _quran,
+    quranFace: _quran == null
+        ? null
+        : FontFace(PdfTtfFont(document, _quran.font), null),
   );
 }
 
@@ -105,7 +121,18 @@ class FontFace {
 }
 
 class PdfFonts {
-  PdfFonts(this.main, this.others, this.symbols, this.math);
+  PdfFonts(
+    this.main,
+    this.others,
+    this.symbols,
+    this.math, {
+    this.quran,
+    this.quranFace,
+  });
+
+  /// لا يُحمّلان إلا لورقة فيها آيات.
+  final QuranShapes? quran;
+  final FontFace? quranFace;
 
   final FontFamily main;
   final Map<PrintFont, FontFamily> others;

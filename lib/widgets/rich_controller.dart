@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/theme.dart';
 import '../math/equations.dart';
-import '../math/math_view.dart';
 import '../models/exam.dart';
 import '../models/rich_text.dart';
+import 'inline_piece.dart';
 import 'print_fonts.dart';
 
 /// يعرض التنسيق أثناء الكتابة، والعلامات باهتة وصغيرة، والمعادلات مرسومة.
@@ -111,10 +111,11 @@ class RichController extends TextEditingController {
               alignment: PlaceholderAlignment.middle,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: MathView(
+                child: InlinePiece(
                   source,
-                  size: sizeAt(from) * 1.1,
+                  size: sizeAt(from),
                   color: colorAt(from),
+                  short: true,
                 ),
               ),
             ),
