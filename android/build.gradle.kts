@@ -22,3 +22,11 @@ subprojects {
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
+
+// أداة lint تنهار على ملف ExifDataCopier.java في هذه الحزمة (خلل في الأداة:
+// NoSuchMethodError في JavaDocParser). يُتخطى الفحص لها وحدها.
+subprojects {
+    if (name == "image_picker_android") {
+        tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false }
+    }
+}
