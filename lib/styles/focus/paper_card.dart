@@ -112,7 +112,7 @@ class PaperCard extends StatelessWidget {
                         questionsCount(paper.questions.length),
                         timeAgo(paper.updatedAt, now),
                       ].join('، '),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         height: 1.6,
                         color: AppColors.muted,
@@ -123,7 +123,7 @@ class PaperCard extends StatelessWidget {
               ),
               PopupMenuButton<_Action>(
                 tooltip: 'خيارات الورقة',
-                icon: const Icon(Icons.more_vert, color: AppColors.muted),
+                icon: Icon(Icons.more_vert, color: AppColors.muted),
                 onSelected: (action) => _run(context, action),
                 itemBuilder: (_) => const [
                   PopupMenuItem(value: _Action.open, child: Text('فتح')),

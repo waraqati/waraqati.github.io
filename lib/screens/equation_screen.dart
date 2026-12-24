@@ -166,7 +166,7 @@ class _EquationScreenState extends State<EquationScreen> {
     ),
     child: Center(
       child: _text.text.trim().isEmpty
-          ? const Text(
+          ? Text(
               'اختر رمزاً من الأسفل، أو اكتب بالكيبورد',
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.muted),
@@ -251,7 +251,7 @@ class _EquationScreenState extends State<EquationScreen> {
               selectedColor: AppColors.primary,
               labelStyle: TextStyle(
                 fontFamily: 'Alexandria',
-                color: i == tab ? Colors.white : AppColors.ink,
+                color: i == tab ? AppColors.onPrimary : AppColors.ink,
               ),
               onSelected: (_) => setState(() => _tab = i),
             ),
@@ -275,11 +275,11 @@ class _EquationScreenState extends State<EquationScreen> {
       return Tooltip(
         message: key.name ?? key.insert,
         child: Material(
-          color: palette.wide ? Colors.white : AppColors.tint,
+          color: palette.wide ? AppColors.surface : AppColors.tint,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
             side: palette.wide
-                ? const BorderSide(color: AppColors.line)
+                ? BorderSide(color: AppColors.line)
                 : BorderSide.none,
           ),
           clipBehavior: Clip.antiAlias,
@@ -296,10 +296,7 @@ class _EquationScreenState extends State<EquationScreen> {
                       key.name ?? '',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.muted,
-                      ),
+                      style: TextStyle(fontSize: 13, color: AppColors.muted),
                     ),
                   Expanded(
                     child: Center(

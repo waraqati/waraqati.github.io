@@ -90,7 +90,7 @@ class _NewPaperScreenState extends State<NewPaperScreen> {
   @override
   Widget build(BuildContext context) {
     final look = SubjectLook.of(_subject);
-    final light = look.onColor == Colors.white;
+    final light = look.light;
     Widget word(String text) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Text(
@@ -137,7 +137,7 @@ class _NewPaperScreenState extends State<NewPaperScreen> {
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(60),
                     backgroundColor: look.onColor,
-                    foregroundColor: light ? look.color : Colors.white,
+                    foregroundColor: look.onButton,
                     textStyle: const TextStyle(
                       fontFamily: 'Alexandria',
                       fontSize: 18,

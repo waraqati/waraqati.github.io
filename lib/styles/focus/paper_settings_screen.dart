@@ -171,7 +171,7 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
           ], 'الترقيم والإطار والفواصل'),
           _advanced,
         ),
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(8, 4, 8, 0),
           child: Text(
             'الخط والترويسة والتذييل تنتقل تلقائياً إلى ورقتك التالية.',
@@ -195,7 +195,7 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: Colors.white,
+        color: AppColors.surface,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
@@ -221,7 +221,7 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
                         summary,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: AppColors.muted),
+                        style: TextStyle(color: AppColors.muted),
                       ),
                 trailing: Icon(
                   open ? Icons.expand_less : Icons.expand_more,
@@ -443,7 +443,7 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        labelStyle: const TextStyle(color: AppColors.muted),
+        labelStyle: TextStyle(color: AppColors.muted),
         floatingLabelBehavior: hint == null
             ? FloatingLabelBehavior.auto
             : FloatingLabelBehavior.always,
@@ -460,7 +460,7 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
     title: Text(title),
     subtitle: note == null
         ? null
-        : Text(note, style: const TextStyle(color: AppColors.muted)),
+        : Text(note, style: TextStyle(color: AppColors.muted)),
     value: value,
     onChanged: (v) => _editor.edit(() => set(v)),
   );
@@ -468,8 +468,8 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
   Widget _row(String title, String value, VoidCallback onTap) => ListTile(
     minTileHeight: 60,
     title: Text(title),
-    subtitle: Text(value, style: const TextStyle(color: AppColors.primary)),
-    trailing: const Icon(Icons.expand_more, color: AppColors.muted),
+    subtitle: Text(value, style: TextStyle(color: AppColors.primary)),
+    trailing: Icon(Icons.expand_more, color: AppColors.muted),
     onTap: () {
       FocusManager.instance.primaryFocus?.unfocus();
       onTap();
@@ -504,7 +504,7 @@ class _Note extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
     child: Text(
       text,
-      style: const TextStyle(fontSize: 13, height: 1.7, color: AppColors.muted),
+      style: TextStyle(fontSize: 13, height: 1.7, color: AppColors.muted),
     ),
   );
 }

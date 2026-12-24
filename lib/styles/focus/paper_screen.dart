@@ -118,7 +118,7 @@ class _PaperScreenState extends State<PaperScreen> {
     listenable: _editor,
     builder: (context, _) {
       final look = SubjectLook.of(_editor.paper.subject);
-      final light = look.onColor == Colors.white;
+      final light = look.light;
       final question = _editor.question;
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: light ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
@@ -137,7 +137,7 @@ class _PaperScreenState extends State<PaperScreen> {
                 QuestionTabs(editor: _editor, look: look),
                 Expanded(
                   child: Material(
-                    color: Colors.white,
+                    color: AppColors.surface,
                     borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(28),
                     ),
@@ -177,7 +177,7 @@ class _PaperScreenState extends State<PaperScreen> {
     final last = _editor.paper.questions.length - 1;
     return PopupMenuButton<_QuestionAction>(
       tooltip: 'خيارات السؤال',
-      icon: const Icon(Icons.more_vert, color: AppColors.muted),
+      icon: Icon(Icons.more_vert, color: AppColors.muted),
       onSelected: _run,
       itemBuilder: (_) => [
         const PopupMenuItem(
@@ -224,7 +224,6 @@ class _TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final failed = editor.saveState == SaveState.failed;
     final total = editor.totalMarks;
-    final light = look.onColor == Colors.white;
     Widget travel(IconData icon, String tip, VoidCallback? onTap) => IconButton(
       tooltip: tip,
       color: look.onColor,
@@ -303,7 +302,7 @@ class _TopBar extends StatelessWidget {
                 minimumSize: const Size(0, 48),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 backgroundColor: look.onColor,
-                foregroundColor: light ? look.color : Colors.white,
+                foregroundColor: look.onButton,
               ),
               onPressed: onPreview,
               child: const Text('معاينة', maxLines: 1),

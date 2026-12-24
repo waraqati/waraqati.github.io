@@ -65,10 +65,13 @@ class _SubjectTileState extends State<SubjectTile> {
 
   Widget _large(SubjectLook look) => Stack(
     children: [
-      const Positioned(
+      Positioned(
         left: -34,
         bottom: -40,
-        child: CustomPaint(size: Size.square(190), painter: _AtomPainter()),
+        child: CustomPaint(
+          size: Size.square(190),
+          painter: _AtomPainter(Color.lerp(look.color, look.onColor, 0.3)!),
+        ),
       ),
       if (widget.note.isNotEmpty)
         PositionedDirectional(
@@ -113,11 +116,12 @@ class _SubjectTileState extends State<SubjectTile> {
 }
 
 class _AtomPainter extends CustomPainter {
-  const _AtomPainter();
+  const _AtomPainter(this.color);
+
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const color = Color(0xFF8D78EC);
     final stroke = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
@@ -134,5 +138,5 @@ class _AtomPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_AtomPainter oldDelegate) => false;
+  bool shouldRepaint(_AtomPainter old) => old.color != color;
 }

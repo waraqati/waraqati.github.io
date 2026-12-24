@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../app/theme.dart';
 import '../math/math_view.dart';
 import '../models/rich_text.dart';
 import 'print_fonts.dart';
@@ -21,7 +22,7 @@ class RichLabel extends StatelessWidget {
       final look = TextStyle(
         fontWeight: s.bold ? FontWeight.w700 : null,
         decoration: s.underline ? TextDecoration.underline : null,
-        color: s.color == null ? null : Color(0xFF000000 | s.color!),
+        color: s.color == null ? null : AppColors.print(s.color!),
         fontFamily: s.font == null ? null : PrintFonts.family(s.font!),
         fontFamilyFallback: PrintFonts.fallback,
       );
@@ -34,7 +35,7 @@ class RichLabel extends StatelessWidget {
               child: MathView(
                 parse.equations[next++].$3,
                 size: (style.fontSize ?? 15) * 1.1,
-                color: look.color ?? style.color ?? const Color(0xFF1C1830),
+                color: look.color ?? style.color ?? AppColors.ink,
               ),
             ),
           );

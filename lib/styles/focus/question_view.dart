@@ -60,7 +60,7 @@ class QuestionView extends StatelessWidget {
                           field: '${question.id}.title',
                           () => question.title = v,
                         ),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 20,
                           height: 1.5,
                           fontWeight: FontWeight.w700,
@@ -144,7 +144,7 @@ class _BranchView extends StatelessWidget {
                   if (letter != null) ...[
                     Text(
                       '$letter)',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                         color: AppColors.primary,
@@ -171,7 +171,7 @@ class _BranchView extends StatelessWidget {
                           RichLabel(
                             note,
                             lead: lead,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               height: 1.6,
                               color: AppColors.muted,
@@ -181,7 +181,7 @@ class _BranchView extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  const Icon(Icons.expand_more, color: AppColors.muted),
+                  Icon(Icons.expand_more, color: AppColors.muted),
                 ],
               ),
             ),
@@ -259,7 +259,7 @@ class _ItemView extends StatelessWidget {
                       ),
                       child: Text(
                         '${index + 1}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 17,
                           height: 1.6,
                           fontWeight: FontWeight.w700,
@@ -284,7 +284,7 @@ class _ItemView extends StatelessWidget {
                       ),
                       onChanged: (v) =>
                           editor.edit(field: item.id, () => item.text = v),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 17,
                         height: 1.6,
                         color: AppColors.ink,
@@ -293,7 +293,7 @@ class _ItemView extends StatelessWidget {
                     ),
                   ),
                   if (type == BranchType.trueFalse)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsetsDirectional.only(top: 6, start: 8),
                       child: ExcludeSemantics(
                         child: Text(
@@ -353,7 +353,7 @@ class _OptionView extends StatelessWidget {
     margin: const EdgeInsets.only(bottom: 6),
     padding: const EdgeInsets.symmetric(horizontal: 12),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(12),
     ),
     child: Row(
@@ -363,7 +363,7 @@ class _OptionView extends StatelessWidget {
           padding: const EdgeInsetsDirectional.only(top: 6, end: 8),
           child: Text(
             '$letter)',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               height: 1.6,
               fontWeight: FontWeight.w600,
@@ -386,11 +386,7 @@ class _OptionView extends StatelessWidget {
               focused: focused,
             ),
             onChanged: (v) => editor.setOption(item, index, v),
-            style: const TextStyle(
-              fontSize: 16,
-              height: 1.6,
-              color: AppColors.ink,
-            ),
+            style: TextStyle(fontSize: 16, height: 1.6, color: AppColors.ink),
             decoration: bareDecoration('الخيار ${index + 1}'),
           ),
         ),

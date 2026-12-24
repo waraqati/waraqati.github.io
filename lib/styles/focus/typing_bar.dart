@@ -64,7 +64,7 @@ class _TypingBarState extends State<TypingBar> {
         margin: const EdgeInsets.fromLTRB(12, 6, 12, 8),
         constraints: const BoxConstraints(maxWidth: 520),
         decoration: BoxDecoration(
-          color: AppColors.ink,
+          color: AppColors.bar,
           borderRadius: BorderRadius.circular(20),
         ),
         clipBehavior: Clip.antiAlias,
@@ -500,7 +500,7 @@ class _Tool extends StatelessWidget {
     final color = onTap == null
         ? Colors.white38
         : selected
-        ? AppColors.ink
+        ? AppColors.deepInk
         : Colors.white;
     final button = Tooltip(
       message: tip,

@@ -22,10 +22,10 @@ class AboutScreen extends StatelessWidget {
                 color: AppColors.primary,
                 borderRadius: BorderRadius.circular(24),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.description_outlined,
                 size: 44,
-                color: Colors.white,
+                color: AppColors.onPrimary,
               ),
             ),
           ),
@@ -35,19 +35,19 @@ class AboutScreen extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
           ),
-          const Text(
+          Text(
             AppInfo.tagline,
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.muted),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             AppInfo.version,
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.muted),
           ),
           const SizedBox(height: 28),
-          const Text(
+          Text(
             'المطوّر',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.muted),
@@ -59,7 +59,7 @@ class AboutScreen extends StatelessWidget {
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             AppInfo.copyright,
             textAlign: TextAlign.center,
             textDirection: TextDirection.ltr,

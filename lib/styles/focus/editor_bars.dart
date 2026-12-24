@@ -21,12 +21,16 @@ class QuestionTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final labels = ExamLabels.of(editor.paper);
-    final light = look.onColor == Colors.white;
-    final resting = Color.lerp(
-      look.color,
-      light && look.color == AppColors.ink ? Colors.white : AppColors.ink,
-      0.16,
-    )!;
+    final palette = AppColors.palette;
+    final resting = palette.dark
+        ? Color.lerp(look.color, Colors.black, 0.35)!
+        : palette.calm
+        ? Color.lerp(look.color, look.onColor, 0.1)!
+        : Color.lerp(
+            look.color,
+            look.color == AppColors.deepInk ? Colors.white : AppColors.deepInk,
+            0.16,
+          )!;
     return SizedBox(
       height: 56,
       child: ListView(
@@ -113,7 +117,7 @@ class _TabState extends State<_Tab> {
     label: widget.name,
     excludeSemantics: true,
     child: Material(
-      color: widget.selected ? Colors.white : widget.color,
+      color: widget.selected ? AppColors.surface : widget.color,
       borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -222,7 +226,6 @@ class _InsertBar extends StatelessWidget {
                 onTap: () => add(BranchType.explain),
               ),
               _InsertButton(
-                color: AppColors.tint,
                 icon: Icons.add,
                 label: 'المزيد',
                 onTap: () => _more(context),
@@ -237,54 +240,60 @@ class _InsertBar extends StatelessWidget {
 
 class _InsertButton extends StatelessWidget {
   const _InsertButton({
-    required this.color,
+    this.color,
     required this.icon,
     required this.label,
     required this.onTap,
   });
 
-  final Color color;
+  /// null للزر المحايد.
+  final Color? color;
   final IconData icon;
   final String label;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Expanded(
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 3),
-      child: Material(
-        color: color,
-        borderRadius: BorderRadius.circular(18),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            height: 64,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, size: 22, color: AppColors.ink),
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        label,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.ink,
+  Widget build(BuildContext context) {
+    final (fill, ink) = color == null
+        ? (AppColors.tint, AppColors.ink)
+        : AppColors.palette.tone(color!, AppColors.deepInk);
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: Material(
+          color: fill,
+          borderRadius: BorderRadius.circular(18),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              height: 64,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, size: 22, color: ink),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: ink,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

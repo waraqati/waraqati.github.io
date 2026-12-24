@@ -34,7 +34,7 @@ Future<T?> pickOne<T>(
     isScrollControlled: true,
     showDragHandle: true,
     useSafeArea: true,
-    backgroundColor: Colors.white,
+    backgroundColor: AppColors.surface,
     constraints: BoxConstraints(
       maxWidth: 560,
       maxHeight: MediaQuery.sizeOf(context).height * 0.75,
@@ -90,7 +90,7 @@ Future<String?> pickGrade(BuildContext context, String current) async {
     current: current,
     footer: (sheet) => ListTile(
       minTileHeight: 52,
-      leading: const Icon(Icons.edit_outlined, color: AppColors.primary),
+      leading: Icon(Icons.edit_outlined, color: AppColors.primary),
       title: const Text('صف آخر…'),
       onTap: () => Navigator.of(sheet).pop(other),
     ),

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/theme.dart';
 import '../math/equations.dart';
 import '../math/math_view.dart';
 import '../models/exam.dart';
@@ -57,7 +58,7 @@ class RichController extends TextEditingController {
         ? value.composing
         : TextRange.empty;
     final normal = base.fontSize ?? 17;
-    final color = base.color ?? const Color(0xFF000000);
+    final color = base.color ?? AppColors.ink;
 
     double sizeAt(int i) => parse.styles[i].size == null
         ? normal
@@ -68,7 +69,7 @@ class RichController extends TextEditingController {
           );
     Color colorAt(int i) => parse.styles[i].color == null
         ? color
-        : Color(0xFF000000 | parse.styles[i].color!);
+        : AppColors.print(parse.styles[i].color!);
 
     TextStyle at(int i) {
       final s = parse.styles[i];

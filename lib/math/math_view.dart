@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../app/theme.dart';
 import 'math_layout.dart';
 
 /// رسم المعادلة على الشاشة، بالتخطيط نفسه المستعمل في PDF.
@@ -8,13 +9,13 @@ class MathView extends StatelessWidget {
     this.source, {
     super.key,
     this.size = 20,
-    this.color = const Color(0xFF1C1830),
+    this.color,
     this.showSlots = false,
   });
 
   final String source;
   final double size;
-  final Color color;
+  final Color? color;
   final bool showSlots;
 
   @override
@@ -27,7 +28,7 @@ class MathView extends StatelessWidget {
       label: source,
       child: CustomPaint(
         size: Size(box.width + 2, box.height + 2),
-        painter: _MathPainter(box, color),
+        painter: _MathPainter(box, color ?? AppColors.ink),
       ),
     );
   }

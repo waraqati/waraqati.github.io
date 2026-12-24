@@ -9,7 +9,7 @@ class SubjectLook {
     this.color, {
     this.glyph,
     this.icon,
-    this.onColor = AppColors.ink,
+    this.onColor = AppColors.deepInk,
   });
 
   final Color color;
@@ -17,7 +17,24 @@ class SubjectLook {
   final String? glyph;
   final IconData? icon;
 
-  static SubjectLook of(Subject subject) => switch (subject) {
+  /// ما يُكتب على اللون فاتح، فاللون نفسه داكن.
+  bool get light => onColor.computeLuminance() > 0.4;
+
+  /// يصلح نصاً فوق [onColor].
+  Color get onButton => light ? color : Colors.white;
+
+  static SubjectLook of(Subject subject) {
+    final base = _base(subject);
+    final (color, onColor) = AppColors.palette.tone(base.color, base.onColor);
+    return SubjectLook(
+      color,
+      onColor: onColor,
+      glyph: base.glyph,
+      icon: base.icon,
+    );
+  }
+
+  static SubjectLook _base(Subject subject) => switch (subject) {
     Subject.physics => const SubjectLook(
       Color(0xFF5B3FD6),
       icon: Icons.bolt,

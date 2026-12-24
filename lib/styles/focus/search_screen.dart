@@ -37,7 +37,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 autofocus: widget.focusField,
                 textInputAction: TextInputAction.search,
                 onChanged: (value) => setState(() => _query = value),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   hintText: 'العنوان أو المادة أو الصف',
                   prefixIcon: Icon(Icons.search, color: AppColors.muted),
                 ),
@@ -53,7 +53,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           ? 'لا توجد أوراق بعد.'
                           : 'لا توجد ورقة تطابق «${_query.trim()}».',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.muted),
+                      style: TextStyle(color: AppColors.muted),
                     ),
                   )
                 : ListView.builder(

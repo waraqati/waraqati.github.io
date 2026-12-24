@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:waraqati/app/app.dart';
+import 'package:waraqati/app/appearance.dart';
+import 'package:waraqati/app/theme.dart';
+import 'package:waraqati/styles/focus/subject_look.dart';
 import 'package:waraqati/models/exam.dart';
 import 'package:waraqati/models/subject.dart';
 import 'package:waraqati/models/print_style.dart';
@@ -569,5 +572,118 @@ void main() {
     expect(find.text('أكمل ما يأتي', findRichText: true), findsOneWidget);
     expect(find.byTooltip('غامق'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('مظهر التطبيق: يتغير فوراً ويُحفظ', (tester) async {
+    addTearDown(() => AppColors.palette = AppPalette.vivid);
+    await pumpApp(tester);
+    await tester.tap(find.byTooltip('الإعدادات'));
+    await tester.pumpAndSettle();
+    expect(find.text('ملوّن، فاتح، خط عادي'), findsOneWidget);
+    await tester.tap(find.text('مظهر التطبيق'));
+    await tester.pumpAndSettle();
+    Future<void> pick(String text) async {
+      await tester.scrollUntilVisible(find.text(text), 80);
+      await tester.ensureVisible(find.text(text));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    expect(find.text('عنابي'), findsNothing);
+    await pick('هادئ');
+    await pick('عنابي');
+    await pick('ليلي');
+    await pick('كبير جداً');
+    expect(AppColors.palette.dark, isTrue);
+    expect(
+      Theme.of(tester.element(find.text('ليلي'))).brightness,
+      Brightness.dark,
+    );
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('هادئ عنابي، ليلي، خط كبير جداً'), findsOneWidget);
+    // الشاشة التي كانت مفتوحة خلفها تغيّرت أيضاً.
+    final title = tester.widget<ListTile>(find.byType(ListTile).first);
+    expect((title.leading! as Icon).color, AppColors.palette.primary);
+
+    await pumpApp(tester);
+    expect(AppColors.palette.dark, isTrue);
+    expect(AppColors.palette.calm, isTrue);
+  });
+
+  testWidgets('حسب الجهاز يتبع إضاءة الجهاز', (tester) async {
+    addTearDown(() => AppColors.palette = AppPalette.vivid);
+    SharedPreferences.setMockInitialValues({
+      'waraqati_exams.look_lighting': 'system',
+    });
+    await pumpApp(tester);
+    expect(AppColors.palette.dark, isFalse);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    expect(AppColors.palette.dark, isTrue);
+  });
+
+  testWidgets('تغيّر الإضاءة أثناء الكتابة لا يمس النص', (tester) async {
+    addTearDown(() => AppColors.palette = AppPalette.vivid);
+    SharedPreferences.setMockInitialValues({
+      'waraqati_exams.look_lighting': 'system',
+      'waraqati_exams.look_text': 'huge',
+    });
+    await pumpApp(tester);
+    await tester.tap(find.text('الفيزياء'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ابدأ الورقة'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'قوة ⟦{a|b}⟧');
+    await tester.pumpAndSettle();
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text, 'قوة ⟦{a|b}⟧');
+    expect(field.focusNode!.hasFocus, isTrue);
+    expect(field.style!.color, AppColors.palette.ink);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  test('كل مظهر مقروء: تباين الكتابة على كل لون', () {
+    addTearDown(() => AppColors.palette = AppPalette.vivid);
+    double contrast(Color a, Color b) {
+      final x = a.computeLuminance() + 0.05;
+      final y = b.computeLuminance() + 0.05;
+      return x > y ? x / y : y / x;
+    }
+
+    for (final dark in [false, true]) {
+      for (final accent in [null, ...Accent.values]) {
+        final p = AppPalette.of(accent: accent?.color, dark: dark);
+        AppColors.palette = p;
+        final pairs = {
+          'ink/tint': (p.ink, p.tint),
+          'muted/tint': (p.muted, p.tint),
+          'muted/surface': (p.muted, p.surface),
+          'primary/surface': (p.primary, p.surface),
+          'primary/tint': (p.primary, p.tint),
+          'onPrimary': (p.onPrimary, p.primary),
+          'bar': (Colors.white, p.bar),
+          for (final s in Subject.values) ...{
+            '$s': (SubjectLook.of(s).onColor, SubjectLook.of(s).color),
+            '$s button': (
+              SubjectLook.of(s).onButton,
+              SubjectLook.of(s).onColor,
+            ),
+          },
+        };
+        for (final MapEntry(:key, :value) in pairs.entries) {
+          expect(
+            contrast(value.$1, value.$2),
+            greaterThan(4.5),
+            reason: '$key $accent dark=$dark',
+          );
+        }
+      }
+    }
   });
 }

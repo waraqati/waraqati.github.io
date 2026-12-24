@@ -29,7 +29,7 @@ Future<void> showBranchSheet(
     isScrollControlled: true,
     showDragHandle: true,
     useSafeArea: true,
-    backgroundColor: Colors.white,
+    backgroundColor: AppColors.surface,
     constraints: const BoxConstraints(maxWidth: 560),
     builder: (sheet) => ListenableBuilder(
       listenable: editor,
@@ -145,7 +145,7 @@ class _BranchTools extends StatelessWidget {
                   selectedColor: AppColors.primary,
                   labelStyle: TextStyle(
                     fontFamily: 'Alexandria',
-                    color: t == type ? Colors.white : AppColors.ink,
+                    color: t == type ? AppColors.onPrimary : AppColors.ink,
                   ),
                   onSelected: (_) => editor.edit(() => branch.type = t),
                 ),

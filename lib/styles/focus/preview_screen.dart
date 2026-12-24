@@ -152,7 +152,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
       children: [
         Expanded(child: _preview()),
         Material(
-          color: Colors.white,
+          color: AppColors.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           child: SafeArea(top: false, child: _controls()),
         ),
@@ -251,7 +251,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
             if (blank > 0)
               Text(
                 'لن يُطبع الفارغ: ${questionsCount(blank)}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   height: 1.7,
                   color: AppColors.muted,
@@ -260,10 +260,10 @@ class _PreviewScreenState extends State<PreviewScreen> {
             if (missing.isNotEmpty)
               Text(
                 'رموز لا يدعمها خط الطباعة: ${missing.take(8).join(' ')}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   height: 1.7,
-                  color: Color(0xFFB3261E),
+                  color: AppColors.danger,
                 ),
               ),
             SwitchListTile(
@@ -272,7 +272,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
               subtitle: Text(
                 'يصغّر الخط حتى تتسع الورقة، ولا ينزل عن '
                 '${formatNumber(_paper.style.minFontSize)}',
-                style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                style: TextStyle(fontSize: 13, color: AppColors.muted),
               ),
               value: _paper.onePage,
               onChanged: (v) => _change(() => _paper.onePage = v),
@@ -317,9 +317,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
                 printStyleSummary(_paper.style),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                style: TextStyle(fontSize: 13, color: AppColors.muted),
               ),
-              trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
+              trailing: Icon(Icons.chevron_right, color: AppColors.muted),
               onTap: _openStyle,
             ),
             const SizedBox(height: 6),

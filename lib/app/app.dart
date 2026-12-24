@@ -6,6 +6,7 @@ import '../state/home_controller.dart';
 import '../state/papers_store.dart';
 import '../styles/ui_style.dart';
 import 'app_info.dart';
+import 'appearance.dart';
 import 'theme.dart';
 
 /// التطبيق مع بياناته المحفوظة.
@@ -17,6 +18,7 @@ class WaraqatiRoot extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
+      ChangeNotifierProvider<Appearance>(create: (_) => Appearance(prefs)),
       ChangeNotifierProvider<HomeController>(
         create: (_) => HomeController(prefs),
       ),
@@ -26,8 +28,54 @@ class WaraqatiRoot extends StatelessWidget {
   );
 }
 
-class WaraqatiApp extends StatelessWidget {
+class WaraqatiApp extends StatefulWidget {
   const WaraqatiApp({super.key});
+
+  @override
+  State<WaraqatiApp> createState() => _WaraqatiAppState();
+}
+
+class _WaraqatiAppState extends State<WaraqatiApp> with WidgetsBindingObserver {
+  late final Appearance _look = context.read<Appearance>();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _look.addListener(_apply);
+    AppColors.palette = _palette;
+  }
+
+  @override
+  void dispose() {
+    _look.removeListener(_apply);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  AppPalette get _palette => _look.palette(
+    WidgetsBinding.instance.platformDispatcher.platformBrightness,
+  );
+
+  @override
+  void didChangePlatformBrightness() => _apply();
+
+  /// الألوان تُقرأ مباشرة من [AppColors]، فتبديلها يحتاج إعادة بناء كل
+  /// الشاشات المفتوحة. حالتها ونص الحقول يبقيان كما هما.
+  void _apply() {
+    final next = _palette;
+    if (next != AppColors.palette) {
+      AppColors.palette = next;
+      void rebuild(Element element) {
+        element
+          ..markNeedsBuild()
+          ..visitChildren(rebuild);
+      }
+
+      (context as Element).visitChildren(rebuild);
+    }
+    setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +83,14 @@ class WaraqatiApp extends StatelessWidget {
       title: AppInfo.name,
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
+      // الألوان تتبدل دفعة واحدة، فلا يتأخر جزء منها عن الآخر.
+      themeAnimationStyle: AnimationStyle.noAnimation,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: _look.scaler(MediaQuery.textScalerOf(context))),
+        child: child!,
+      ),
       // اللغة العربية تجعل كل الشاشات من اليمين إلى اليسار تلقائياً.
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],

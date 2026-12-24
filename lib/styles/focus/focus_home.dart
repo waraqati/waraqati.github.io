@@ -26,7 +26,7 @@ class FocusHome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: AppColors.overlay,
       child: Scaffold(
         body: SafeArea(
           bottom: false,
@@ -226,12 +226,12 @@ class _RecentPapers extends StatelessWidget {
                   children: [
                     Text(
                       controller.sort.label,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.primary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const Icon(Icons.expand_more, color: AppColors.primary),
+                    Icon(Icons.expand_more, color: AppColors.primary),
                   ],
                 ),
               ),
@@ -240,7 +240,7 @@ class _RecentPapers extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         if (store.unreadable > 0)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(bottom: 8),
             child: Text(
               'تعذّرت قراءة بعض الأوراق المحفوظة. لم تُحذف من جهازك.',
@@ -262,7 +262,7 @@ class _RecentPapers extends StatelessWidget {
               color: AppColors.tint,
               borderRadius: BorderRadius.circular(24),
             ),
-            child: const Text(
+            child: Text(
               'لا توجد أوراق بعد. اضغط مادة لتبدأ ورقتك الأولى، وستُحفظ هنا.',
               style: TextStyle(
                 fontSize: 15,
