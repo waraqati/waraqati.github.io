@@ -20,6 +20,7 @@ class SubjectLook {
   static SubjectLook of(Subject subject) => switch (subject) {
     Subject.physics => const SubjectLook(
       Color(0xFF5B3FD6),
+      icon: Icons.bolt,
       onColor: Colors.white,
     ),
     Subject.arabic => const SubjectLook(Color(0xFFFFC02E), glyph: 'ض'),
@@ -49,4 +50,35 @@ class SubjectLook {
       icon: Icons.description_outlined,
     ),
   };
+}
+
+/// رمز المادة، يصغر ليلائم المساحة المتاحة.
+class SubjectMark extends StatelessWidget {
+  const SubjectMark({
+    super.key,
+    required this.look,
+    this.alignment = Alignment.center,
+  });
+
+  final SubjectLook look;
+  final AlignmentGeometry alignment;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: alignment,
+    child: look.glyph == null
+        ? Icon(look.icon, size: 32, color: look.onColor)
+        : Text(
+            look.glyph!,
+            // الرموز اللاتينية والرياضية تُقرأ من اليسار.
+            textDirection: TextDirection.ltr,
+            style: TextStyle(
+              fontSize: 28,
+              height: 1.3,
+              fontWeight: FontWeight.w700,
+              color: look.onColor,
+            ),
+          ),
+  );
 }

@@ -1,0 +1,150 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../app/app_info.dart';
+import '../models/arabic_text.dart';
+import '../models/exam.dart';
+import '../models/subject.dart';
+import 'home_controller.dart';
+
+/// كل ورقة محفوظة بمفتاح مستقل، فلا يؤثر تلف واحدة على البقية.
+class PapersStore extends ChangeNotifier {
+  PapersStore(this._prefs, {DateTime Function()? clock})
+    : _now = clock ?? DateTime.now {
+    for (final key in _prefs.getKeys()) {
+      if (!key.startsWith(_paperKey)) continue;
+      try {
+        final json = jsonDecode(_prefs.getString(key)!);
+        final paper = ExamDraft.fromJson(json as Map<String, dynamic>);
+        _papers[paper.id] = paper;
+      } on Object {
+        // نتركها في التخزين ولا نحذفها، فقد يمكن إنقاذها لاحقاً.
+        unreadable++;
+      }
+    }
+  }
+
+  static const String _paperKey = '${AppInfo.storagePrefix}paper.';
+  static const String _gradeKey = '${AppInfo.storagePrefix}last_grade';
+  static const String _schoolKey = '${AppInfo.storagePrefix}last_school';
+  static const String _teacherKey = '${AppInfo.storagePrefix}last_teacher';
+
+  final SharedPreferences _prefs;
+  final DateTime Function() _now;
+  final Map<String, ExamDraft> _papers = {};
+  int unreadable = 0;
+
+  DateTime get now => _now();
+  int get count => _papers.length;
+  String get lastGrade => _prefs.getString(_gradeKey) ?? 'الخامس العلمي';
+
+  int countOf(Subject subject) =>
+      _papers.values.where((p) => p.subject == subject).length;
+
+  ExamDraft? byId(String id) => _papers[id];
+
+  List<ExamDraft> list({required PaperSort sort, String query = ''}) {
+    final words = normalizeArabic(query)
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    final result = _papers.values.where((paper) {
+      final text = normalizeArabic(
+        [
+          paper.title,
+          paper.subject.label,
+          paper.subject.fullName,
+          paper.kind.label,
+          paper.grade,
+          paper.school,
+        ].join(' '),
+      );
+      return words.every(text.contains);
+    }).toList();
+    result.sort(
+      (a, b) => switch (sort) {
+        PaperSort.newest => b.updatedAt.compareTo(a.updatedAt),
+        PaperSort.oldest => a.updatedAt.compareTo(b.updatedAt),
+        PaperSort.title => normalizeArabic(
+          a.displayTitle,
+        ).compareTo(normalizeArabic(b.displayTitle)),
+      },
+    );
+    return result;
+  }
+
+  /// يعيد null إن فشل الحفظ على الجهاز.
+  Future<ExamDraft?> create({
+    required Subject subject,
+    required PaperKind kind,
+    required String grade,
+    required int questions,
+  }) async {
+    final time = _now();
+    final paper = ExamDraft(
+      title: '${subject.label}، ${kind.label}',
+      subject: subject,
+      kind: kind,
+      grade: grade,
+      // ما كتبه المدرس في آخر ورقة، كي لا يعيده كل مرة.
+      school: _prefs.getString(_schoolKey) ?? '',
+      teacher: _prefs.getString(_teacherKey) ?? '',
+      createdAt: time,
+      updatedAt: time,
+      questions: [for (var i = 0; i < questions; i++) ExamQuestion()],
+    );
+    return await save(paper) ? paper : null;
+  }
+
+  Future<ExamDraft?> duplicate(ExamDraft source) async {
+    final time = _now();
+    final json =
+        jsonDecode(jsonEncode(source.toJson())) as Map<String, dynamic>;
+    json['id'] = newId();
+    json['title'] = '${source.displayTitle} (نسخة)';
+    json['createdAt'] = time.toIso8601String();
+    json['updatedAt'] = time.toIso8601String();
+    final copy = ExamDraft.fromJson(json);
+    return await save(copy) ? copy : null;
+  }
+
+  /// الحفظ بالمعرّف نفسه يستبدل الورقة ولا يضيف نسخة.
+  Future<bool> save(ExamDraft paper) async {
+    final time = _now();
+    final previous = paper.updatedAt;
+    paper.updatedAt = time;
+    if (!await _write('$_paperKey${paper.id}', jsonEncode(paper.toJson()))) {
+      paper.updatedAt = previous;
+      return false;
+    }
+    _papers[paper.id] = paper;
+    if (paper.grade.isNotEmpty) await _write(_gradeKey, paper.grade);
+    if (paper.school.isNotEmpty) await _write(_schoolKey, paper.school);
+    if (paper.teacher.isNotEmpty) await _write(_teacherKey, paper.teacher);
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> delete(ExamDraft paper) async {
+    try {
+      if (!await _prefs.remove('$_paperKey${paper.id}')) return false;
+    } on Object {
+      return false;
+    }
+    _papers.remove(paper.id);
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> _write(String key, String value) async {
+    try {
+      return await _prefs.setString(key, value);
+    } on Object catch (error) {
+      // مثل امتلاء مساحة تخزين المتصفح.
+      debugPrint('save failed: $error');
+      return false;
+    }
+  }
+}

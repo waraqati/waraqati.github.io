@@ -3,12 +3,21 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/theme.dart';
+import '../../models/arabic_text.dart';
 import '../../models/subject.dart';
 import '../../screens/settings_screen.dart';
 import '../../state/home_controller.dart';
+import '../../state/papers_store.dart';
 import '../../widgets/centered_body.dart';
 import '../../widgets/notify.dart';
+import 'new_paper_screen.dart';
+import 'paper_card.dart';
+import 'search_screen.dart';
 import 'subject_tile.dart';
+
+void _push(BuildContext context, Widget screen) {
+  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+}
 
 /// الرئيسية في نمط التركيز: اختر المادة لتبدأ ورقتها.
 class FocusHome extends StatelessWidget {
@@ -89,7 +98,10 @@ class _SubjectGridState extends State<_SubjectGrid> {
   Widget _tile(Subject subject, {bool large = false}) => SubjectTile(
     subject: subject,
     large: large,
-    onTap: () => notify(context, 'ورقة ${subject.label}: قيد البناء'),
+    note: large
+        ? papersCount(context.watch<PapersStore>().countOf(subject))
+        : '',
+    onTap: () => _push(context, NewPaperScreen(subject: subject)),
   );
 
   Widget _row(List<Subject> subjects, double height) => SizedBox(
@@ -183,6 +195,8 @@ class _RecentPapers extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<HomeController>();
+    final store = context.watch<PapersStore>();
+    final papers = store.list(sort: controller.sort);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -225,17 +239,38 @@ class _RecentPapers extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 4),
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: AppColors.tint,
-            borderRadius: BorderRadius.circular(24),
+        if (store.unreadable > 0)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: Text(
+              'تعذّرت قراءة بعض الأوراق المحفوظة. لم تُحذف من جهازك.',
+              style: TextStyle(color: AppColors.muted),
+            ),
           ),
-          child: const Text(
-            'لا توجد أوراق بعد. اضغط مادة لتبدأ ورقتك الأولى، وستُحفظ هنا.',
-            style: TextStyle(fontSize: 15, height: 1.8, color: AppColors.muted),
+        for (final paper in papers.take(5))
+          PaperCard(key: ValueKey(paper.id), paper: paper),
+        if (papers.length > 5)
+          TextButton(
+            onPressed: () =>
+                _push(context, const SearchScreen(focusField: false)),
+            child: Text('عرض الكل (${papers.length})'),
           ),
-        ),
+        if (papers.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: AppColors.tint,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: const Text(
+              'لا توجد أوراق بعد. اضغط مادة لتبدأ ورقتك الأولى، وستُحفظ هنا.',
+              style: TextStyle(
+                fontSize: 15,
+                height: 1.8,
+                color: AppColors.muted,
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -246,38 +281,39 @@ class _BottomActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget action(IconData icon, String label) => Expanded(
-      child: Material(
-        color: AppColors.tint,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => notify(context, '$label: قيد البناء'),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  children: [
-                    Icon(icon, size: 20, color: AppColors.ink),
-                    const SizedBox(width: 6),
-                    Text(
-                      label,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
+    Widget action(IconData icon, String label, [VoidCallback? onTap]) =>
+        Expanded(
+          child: Material(
+            color: AppColors.tint,
+            borderRadius: BorderRadius.circular(20),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap ?? () => notify(context, '$label: قيد البناء'),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 56),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      children: [
+                        Icon(icon, size: 20, color: AppColors.ink),
+                        const SizedBox(width: 6),
+                        Text(
+                          label,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      ),
-    );
+        );
     return SafeArea(
       top: false,
       child: Padding(
@@ -285,7 +321,11 @@ class _BottomActions extends StatelessWidget {
         child: CenteredBody(
           child: Row(
             children: [
-              action(Icons.search, 'بحث'),
+              action(
+                Icons.search,
+                'بحث',
+                () => _push(context, const SearchScreen()),
+              ),
               const SizedBox(width: 8),
               action(Icons.dashboard_customize_outlined, 'قوالب'),
               const SizedBox(width: 8),

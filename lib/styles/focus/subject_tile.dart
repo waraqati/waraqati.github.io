@@ -11,11 +11,15 @@ class SubjectTile extends StatefulWidget {
     required this.subject,
     required this.onTap,
     this.large = false,
+    this.note = '',
   });
 
   final Subject subject;
   final VoidCallback onTap;
   final bool large;
+
+  /// سطر صغير في البطاقة الكبيرة، مثل «4 أوراق».
+  final String note;
 
   @override
   State<SubjectTile> createState() => _SubjectTileState();
@@ -66,6 +70,19 @@ class _SubjectTileState extends State<SubjectTile> {
         bottom: -40,
         child: CustomPaint(size: Size.square(190), painter: _AtomPainter()),
       ),
+      if (widget.note.isNotEmpty)
+        PositionedDirectional(
+          start: 20,
+          bottom: 18,
+          child: Text(
+            widget.note,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: look.onColor,
+            ),
+          ),
+        ),
       Align(
         alignment: AlignmentDirectional.topStart,
         child: Padding(
@@ -83,22 +100,9 @@ class _SubjectTileState extends State<SubjectTile> {
       children: [
         Expanded(
           child: ExcludeSemantics(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
+            child: SubjectMark(
+              look: look,
               alignment: AlignmentDirectional.centerStart,
-              child: look.glyph == null
-                  ? Icon(look.icon, size: 32, color: look.onColor)
-                  : Text(
-                      look.glyph!,
-                      // الرموز اللاتينية والرياضية تُقرأ من اليسار.
-                      textDirection: TextDirection.ltr,
-                      style: TextStyle(
-                        fontSize: 28,
-                        height: 1.3,
-                        fontWeight: FontWeight.w700,
-                        color: look.onColor,
-                      ),
-                    ),
             ),
           ),
         ),

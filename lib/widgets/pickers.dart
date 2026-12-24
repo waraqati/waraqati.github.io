@@ -1,0 +1,144 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../app/theme.dart';
+
+const List<String> kGrades = [
+  'الأول الابتدائي',
+  'الثاني الابتدائي',
+  'الثالث الابتدائي',
+  'الرابع الابتدائي',
+  'الخامس الابتدائي',
+  'السادس الابتدائي',
+  'الأول المتوسط',
+  'الثاني المتوسط',
+  'الثالث المتوسط',
+  'الرابع العلمي',
+  'الخامس العلمي',
+  'السادس العلمي',
+  'الرابع الأدبي',
+  'الخامس الأدبي',
+  'السادس الأدبي',
+];
+
+/// لوحة سفلية لاختيار قيمة واحدة. تُغلق بالسحب أو الرجوع دون تغيير.
+Future<T?> pickOne<T>(
+  BuildContext context, {
+  required String title,
+  required List<T> values,
+  required String Function(T) label,
+  required T current,
+  Widget Function(BuildContext)? footer,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    useSafeArea: true,
+    backgroundColor: Colors.white,
+    constraints: BoxConstraints(
+      maxWidth: 560,
+      maxHeight: MediaQuery.sizeOf(context).height * 0.75,
+    ),
+    builder: (sheet) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+          child: Text(
+            title,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+          ),
+        ),
+        Flexible(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+            children: [
+              for (final value in values)
+                ListTile(
+                  minTileHeight: 52,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  selected: value == current,
+                  selectedTileColor: AppColors.tint,
+                  selectedColor: AppColors.primary,
+                  title: Text(label(value)),
+                  trailing: value == current ? const Icon(Icons.check) : null,
+                  onTap: () => Navigator.of(sheet).pop(value),
+                ),
+              if (footer != null) footer(sheet),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+Future<String?> pickGrade(BuildContext context, String current) async {
+  const other = '\u0000';
+  final picked = await pickOne<String>(
+    context,
+    title: 'الصف',
+    values: [
+      if (current.isNotEmpty && !kGrades.contains(current)) current,
+      ...kGrades,
+    ],
+    label: (grade) => grade,
+    current: current,
+    footer: (sheet) => ListTile(
+      minTileHeight: 52,
+      leading: const Icon(Icons.edit_outlined, color: AppColors.primary),
+      title: const Text('صف آخر…'),
+      onTap: () => Navigator.of(sheet).pop(other),
+    ),
+  );
+  if (picked != other || !context.mounted) return picked;
+  return showDialog<String>(
+    context: context,
+    builder: (_) => const _GradeDialog(),
+  );
+}
+
+class _GradeDialog extends StatefulWidget {
+  const _GradeDialog();
+
+  @override
+  State<_GradeDialog> createState() => _GradeDialogState();
+}
+
+class _GradeDialogState extends State<_GradeDialog> {
+  final TextEditingController _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    final value = _text.text.trim();
+    Navigator.of(context).pop(value.isEmpty ? null : value);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('اسم الصف'),
+    content: TextField(
+      controller: _text,
+      autofocus: true,
+      maxLength: 40,
+      onSubmitted: (_) => _done(),
+      decoration: const InputDecoration(hintText: 'مثل: الخامس العلمي أ'),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('إلغاء'),
+      ),
+      FilledButton(onPressed: _done, child: const Text('تم')),
+    ],
+  );
+}

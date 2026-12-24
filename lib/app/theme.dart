@@ -27,7 +27,7 @@ ThemeData buildAppTheme() {
     fontWeight: FontWeight.w600,
   );
   final fieldBorder = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(24),
+    borderRadius: BorderRadius.circular(16),
     borderSide: const BorderSide(color: AppColors.line),
   );
 

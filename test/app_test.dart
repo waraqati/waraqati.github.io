@@ -1,10 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:waraqati/app/app.dart';
+import 'package:waraqati/models/exam.dart';
 import 'package:waraqati/models/subject.dart';
 import 'package:waraqati/state/home_controller.dart';
+import 'package:waraqati/state/papers_store.dart';
 
 Future<void> pumpApp(WidgetTester tester, {double textScale = 1}) async {
   tester.view.physicalSize = const Size(360, 740);
@@ -13,12 +14,7 @@ Future<void> pumpApp(WidgetTester tester, {double textScale = 1}) async {
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearAllTestValues);
   final prefs = await SharedPreferences.getInstance();
-  await tester.pumpWidget(
-    ChangeNotifierProvider<HomeController>(
-      create: (_) => HomeController(prefs),
-      child: const WaraqatiApp(),
-    ),
-  );
+  await tester.pumpWidget(WaraqatiRoot(key: UniqueKey(), prefs: prefs));
   await tester.pumpAndSettle();
 }
 
@@ -72,6 +68,74 @@ void main() {
 
   testWidgets('لا تجاوز للحدود مع خط نظام كبير', (tester) async {
     await pumpApp(tester, textScale: 1.6);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('إنشاء ورقة ثم تعديلها ثم بقاؤها بعد إعادة التشغيل', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('الفيزياء'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('5 أسئلة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('3 أسئلة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ابدأ الورقة'));
+    await tester.pumpAndSettle();
+    expect(find.text('محفوظ على الجهاز'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'فيزياء الشهر الأول');
+    await tester.pump();
+    expect(find.text('جارٍ الحفظ…'), findsOneWidget);
+    // رجوع فوري قبل انتهاء مهلة الحفظ.
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('فيزياء الشهر الأول'), findsOneWidget);
+
+    await pumpApp(tester);
+    expect(find.text('فيزياء الشهر الأول'), findsOneWidget);
+    expect(find.textContaining('3 أسئلة'), findsOneWidget);
+    expect(find.text('ورقة واحدة'), findsOneWidget);
+  });
+
+  testWidgets('نسخ ثم حذف من القائمة', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    await PapersStore(prefs).create(
+      subject: Subject.math,
+      kind: PaperKind.daily,
+      grade: 'الثالث المتوسط',
+      questions: 2,
+    );
+    await pumpApp(tester);
+    Future<void> menu(String item) async {
+      final button = find.byTooltip('خيارات الورقة').first;
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(item));
+      await tester.pumpAndSettle();
+    }
+
+    await menu('نسخ وتعديل');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(PapersStore(prefs).count, 2);
+    await menu('حذف');
+    await tester.tap(find.widgetWithText(FilledButton, 'حذف'));
+    await tester.pumpAndSettle();
+    expect(PapersStore(prefs).count, 1);
+  });
+
+  testWidgets('شاشات الورقة لا تتجاوز الحدود مع خط كبير', (tester) async {
+    await pumpApp(tester, textScale: 1.6);
+    await tester.tap(find.text('العربي'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('ابدأ الورقة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ابدأ الورقة'));
+    await tester.pumpAndSettle();
+    expect(find.text('معلومات الورقة'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

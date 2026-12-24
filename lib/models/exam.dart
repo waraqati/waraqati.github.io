@@ -1,0 +1,217 @@
+import 'dart:math';
+
+import 'subject.dart';
+
+/// نوع الورقة. [label] للعناوين و[phrase] لجملة البدء (منصوبة).
+enum PaperKind {
+  daily('امتحان يومي', 'امتحاناً يومياً', 'فيه'),
+  monthly('امتحان شهري', 'امتحاناً شهرياً', 'فيه'),
+  midterm('امتحان نصف السنة', 'امتحان نصف السنة', 'فيه'),
+  finalExam('امتحان نهائي', 'امتحاناً نهائياً', 'فيه'),
+  review('مراجعة', 'مراجعةً', 'فيها');
+
+  const PaperKind(this.label, this.phrase, this.containing);
+  final String label;
+  final String phrase;
+  final String containing;
+}
+
+enum BranchType {
+  free('نص حر'),
+  choice('اختيار من متعدد'),
+  trueFalse('صح أو خطأ'),
+  fillBlank('أكمل الفراغ'),
+  explain('علّل أو اشرح'),
+  problem('مسألة'),
+  poem('أبيات شعر'),
+  passage('نص أو قطعة'),
+  verse('آية أو حديث'),
+  matching('مطابقة');
+
+  const BranchType(this.label);
+  final String label;
+}
+
+final Random _random = Random();
+
+String newId() =>
+    DateTime.now().microsecondsSinceEpoch.toRadixString(36) +
+    _random.nextInt(1 << 30).toRadixString(36);
+
+/// فقرة واحدة داخل فرع، مثل «1- وحدة قياس القوة هي».
+class Question {
+  Question({String? id, this.text = '', List<String>? options})
+    : id = id ?? newId(),
+      options = options ?? [];
+
+  factory Question.fromJson(Map<String, dynamic> json) => Question(
+    id: _text(json['id'], orElse: newId),
+    text: _text(json['text']),
+    options: _list(json['options']).whereType<String>().toList(),
+  );
+
+  final String id;
+  String text;
+  List<String> options;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'text': text,
+    if (options.isNotEmpty) 'options': options,
+  };
+}
+
+/// فرع من السؤال (أ، ب، …) بنوع واحد.
+class Branch {
+  Branch({
+    String? id,
+    this.type = BranchType.free,
+    this.prompt = '',
+    this.marks,
+    List<Question>? items,
+  }) : id = id ?? newId(),
+       items = items ?? [Question()];
+
+  factory Branch.fromJson(Map<String, dynamic> json) => Branch(
+    id: _text(json['id'], orElse: newId),
+    type: _enum(BranchType.values, json['type'], BranchType.free),
+    prompt: _text(json['prompt']),
+    marks: _number(json['marks']),
+    items: _maps(json['items']).map(Question.fromJson).toList(),
+  );
+
+  final String id;
+  BranchType type;
+
+  /// صيغة الفرع، مثل «علّل اثنين مما يأتي».
+  String prompt;
+  double? marks;
+  List<Question> items;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'type': type.name,
+    'prompt': prompt,
+    'marks': ?marks,
+    'items': [for (final item in items) item.toJson()],
+  };
+}
+
+/// سؤال رئيسي (س1، س2، …).
+class ExamQuestion {
+  ExamQuestion({
+    String? id,
+    this.title = '',
+    this.marks,
+    List<Branch>? branches,
+  }) : id = id ?? newId(),
+       branches = branches ?? [Branch()];
+
+  factory ExamQuestion.fromJson(Map<String, dynamic> json) => ExamQuestion(
+    id: _text(json['id'], orElse: newId),
+    title: _text(json['title']),
+    marks: _number(json['marks']),
+    branches: _maps(json['branches']).map(Branch.fromJson).toList(),
+  );
+
+  final String id;
+  String title;
+  double? marks;
+  List<Branch> branches;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'marks': ?marks,
+    'branches': [for (final branch in branches) branch.toJson()],
+  };
+}
+
+/// ورقة كاملة كما تُحفظ على الجهاز.
+class ExamDraft {
+  ExamDraft({
+    String? id,
+    required this.title,
+    required this.subject,
+    required this.kind,
+    this.grade = '',
+    this.school = '',
+    this.teacher = '',
+    this.duration = '',
+    required this.createdAt,
+    required this.updatedAt,
+    List<ExamQuestion>? questions,
+  }) : id = id ?? newId(),
+       questions = questions ?? [];
+
+  /// يرمي [FormatException] إن لم تكن البيانات ورقة صالحة.
+  factory ExamDraft.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    if (id is! String || id.isEmpty) {
+      throw const FormatException('ورقة بلا معرّف');
+    }
+    final created = _date(json['createdAt']);
+    return ExamDraft(
+      id: id,
+      title: _text(json['title']),
+      subject: _enum(Subject.values, json['subject'], Subject.general),
+      kind: _enum(PaperKind.values, json['kind'], PaperKind.monthly),
+      grade: _text(json['grade']),
+      school: _text(json['school']),
+      teacher: _text(json['teacher']),
+      duration: _text(json['duration']),
+      createdAt: created,
+      updatedAt: json['updatedAt'] == null ? created : _date(json['updatedAt']),
+      questions: _maps(json['questions']).map(ExamQuestion.fromJson).toList(),
+    );
+  }
+
+  static const int schemaVersion = 1;
+
+  final String id;
+  String title;
+  Subject subject;
+  PaperKind kind;
+  String grade;
+  String school;
+  String teacher;
+  String duration;
+  final DateTime createdAt;
+  DateTime updatedAt;
+  List<ExamQuestion> questions;
+
+  String get displayTitle =>
+      title.trim().isEmpty ? 'ورقة بلا عنوان' : title.trim();
+
+  Map<String, dynamic> toJson() => {
+    'schema': schemaVersion,
+    'id': id,
+    'title': title,
+    'subject': subject.name,
+    'kind': kind.name,
+    'grade': grade,
+    'school': school,
+    'teacher': teacher,
+    'duration': duration,
+    'createdAt': createdAt.toIso8601String(),
+    'updatedAt': updatedAt.toIso8601String(),
+    'questions': [for (final question in questions) question.toJson()],
+  };
+}
+
+String _text(Object? value, {String Function()? orElse}) =>
+    value is String ? value : (orElse?.call() ?? '');
+
+double? _number(Object? value) => value is num ? value.toDouble() : null;
+
+List<dynamic> _list(Object? value) => value is List ? value : const [];
+
+Iterable<Map<String, dynamic>> _maps(Object? value) =>
+    _list(value).whereType<Map<String, dynamic>>();
+
+DateTime _date(Object? value) =>
+    (value is String ? DateTime.tryParse(value) : null) ??
+    DateTime.fromMillisecondsSinceEpoch(0);
+
+T _enum<T extends Enum>(List<T> values, Object? name, T fallback) =>
+    values.firstWhere((v) => v.name == name, orElse: () => fallback);
