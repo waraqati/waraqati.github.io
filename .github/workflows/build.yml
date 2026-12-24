@@ -51,6 +51,7 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: write
     steps:
@@ -59,6 +60,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -79,11 +81,25 @@ jobs:
           printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=waraqati\nstoreFile=release.jks\n' \
             "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > android/key.properties
       - name: Build APK
-        run: >
-          flutter build apk --release
-          --build-name "$APP_VERSION" --build-number "$GITHUB_RUN_NUMBER"
-          --dart-define=APP_VERSION="$APP_VERSION"
-          --dart-define=APP_URL="$APP_URL"
+        env:
+          GRADLE_OPTS: -Dorg.gradle.workers.max=2
+        run: |
+          # خادم Maven يرد أحياناً 429. ما نزل يبقى مخزّناً، فكل محاولة تكمل ما قبلها.
+          set -o pipefail
+          for attempt in 1 2 3 4 5 6 7 8; do
+            if flutter build apk --release \
+              --build-name "$APP_VERSION" --build-number "$GITHUB_RUN_NUMBER" \
+              --dart-define=APP_VERSION="$APP_VERSION" \
+              --dart-define=APP_URL="$APP_URL" 2>&1 | tee build.log; then
+              exit 0
+            fi
+            # خطأ في الكود لا تصلحه إعادة المحاولة.
+            grep -qE "429|Could not (GET|HEAD|resolve)|timed out|Connection reset" build.log || exit 1
+            echo "::notice::network error, attempt $attempt"
+            sleep $((attempt * 20))
+          done
+          exit 1
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
