@@ -174,7 +174,7 @@ class _PaperScreenState extends State<PaperScreen> {
                           child: paperStyle
                               ? PaperCanvas(
                                   editor: _editor,
-                                  onInfo: _openInfo,
+                                  onInfo: () => _openInfo(PaperSection.header),
                                   onFooter: () =>
                                       _openInfo(PaperSection.footer),
                                   onMarks: _editMarks,

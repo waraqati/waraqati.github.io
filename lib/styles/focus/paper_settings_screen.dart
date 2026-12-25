@@ -144,6 +144,7 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
                   if (style.basmala) 'البسملة',
                   style.authority,
                   _paper.school,
+                  if (_paper.form.isNotEmpty) 'نموذج ${_paper.form}',
                   if (style.studentLine) 'سطر الاسم',
                 ], 'ظاهرة')
               : 'مخفية',
@@ -282,7 +283,6 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
       }
     }),
     const SizedBox(height: 8),
-    _field('المدرسة', _paper.school, 'school', (v) => _paper.school = v),
     _field(
       'الزمن',
       _paper.duration,
@@ -346,6 +346,14 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
       ),
       const SizedBox(height: 8),
       _field(
+        'اسم المدرسة',
+        _paper.school,
+        'school',
+        (v) => _paper.school = v,
+        hint: 'مثل: ثانوية البصرة للبنين',
+      ),
+      _formPicker(),
+      _field(
         'عنوان الامتحان وسط الترويسة',
         _paper.heading,
         'heading',
@@ -359,7 +367,7 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
         (v) => _style.authority = v,
         hint: 'مثل: مديرية تربية البصرة',
       ),
-      const _Note('المدرسة والصف والمادة والزمن من «معلومات الورقة».'),
+      const _Note('الصف والمادة والزمن من «معلومات الورقة».'),
     ],
   ];
 
@@ -428,6 +436,33 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
   }
 
   // ---- الصفوف ----
+
+  Widget _formPicker() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('رمز النموذج', style: TextStyle(fontSize: 16)),
+        const SizedBox(height: 8),
+        SegmentedButton<String>(
+          showSelectedIcon: false,
+          style: SegmentedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+          ),
+          segments: [
+            for (final form in ExamDraft.forms)
+              ButtonSegment(
+                value: form,
+                label: Text(form.isEmpty ? 'بدون' : form),
+              ),
+          ],
+          selected: {_paper.form},
+          onSelectionChanged: (chosen) =>
+              _editor.edit(() => _paper.form = chosen.first),
+        ),
+      ],
+    ),
+  );
 
   Widget _field(
     String label,

@@ -437,7 +437,13 @@ class _PaperBuilder {
     ];
     final first = column([
       ('', '', _style.authority),
-      ('المدرسة', 'School', paper.school),
+      (
+        'المدرسة',
+        'School',
+        paper.school.trim().isEmpty
+            ? _hint('اسم المدرسة', 'School name')
+            : paper.school,
+      ),
       ('الصف', 'Class', paper.grade),
     ]);
     final last = column([
@@ -452,7 +458,17 @@ class _PaperBuilder {
     );
     double height(List<TextLine> lines) =>
         lines.fold(0, (sum, l) => sum + l.height);
-    final tallest = [first, middle, last].map(height).reduce(math.max);
+    // رمز النموذج داخل مربع تحت العنوان، ليُميَّز من بعيد عند التوزيع.
+    final form = paper.form.isEmpty
+        ? null
+        : layout.line(paper.form, TextSpec(title.size + 2, bold: true));
+    final box = form == null ? 0.0 : form.height;
+    final middleHeight = height(middle) + (form == null ? 0 : box + 3);
+    final tallest = [
+      height(first),
+      middleHeight,
+      height(last),
+    ].reduce(math.max);
     final lastWidth = last.fold(0.0, (w, l) => math.max(w, l.width));
 
     void stack(
@@ -476,12 +492,17 @@ class _PaperBuilder {
     return [
       _Band(tallest, (canvas, top) {
         stack(canvas, first, top, (_) => 0);
-        stack(
-          canvas,
-          middle,
-          top - (tallest - height(middle)) / 2,
-          (l) => (_width - l.width) / 2,
-        );
+        final middleTop = top - (tallest - middleHeight) / 2;
+        stack(canvas, middle, middleTop, (l) => (_width - l.width) / 2);
+        if (form != null) {
+          final boxTop = middleTop - height(middle) - 3;
+          canvas
+            ..setStrokeColor(PdfColors.black)
+            ..setLineWidth(1.2)
+            ..drawRect(_left((_width - box) / 2, box), boxTop - box, box, box)
+            ..strokePath();
+          _text(canvas, form, (_width - form.width) / 2, boxTop);
+        }
         stack(canvas, last, top, (_) => _width - lastWidth);
       }),
       if (_style.studentLine)

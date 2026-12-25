@@ -398,11 +398,14 @@ void main() {
     await write('اسم المدير', 'علي حسن');
     await tap('خيارات متقدمة');
     await tap('إطار حول الصفحة');
-    await tap('معلومات الورقة');
-    await write('المدرسة', 'ثانوية البصرة');
+    await tap('الترويسة');
+    await write('اسم المدرسة', 'ثانوية البصرة');
+    await tap('B');
 
     expect(paper.heading, 'امتحان الشهر الأول');
     expect(paper.school, 'ثانوية البصرة');
+    expect(paper.form, 'B');
+    expect(ExamDraft.fromJson(paper.toJson()).form, 'B');
     expect(paper.style.authority, 'مديرية تربية البصرة');
     expect(paper.style.footerText, 'مع تمنياتي لكم بالنجاح');
     expect(paper.style.principal, 'علي حسن');

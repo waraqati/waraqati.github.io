@@ -133,7 +133,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
   }
 
   String get _fileName {
-    final name = _paper.displayTitle
+    // الرمز في اسم الملف، كي لا يستبدل نموذج نموذجاً عند التنزيل.
+    final form = _paper.form.isEmpty ? '' : ' - ${_paper.form}';
+    final name = '${_paper.displayTitle}$form'
         .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
