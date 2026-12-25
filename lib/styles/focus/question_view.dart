@@ -28,7 +28,7 @@ class QuestionView extends StatelessWidget {
   Widget build(BuildContext context) {
     final question = editor.question;
     final labels = ExamLabels.of(editor.paper);
-    final marks = question.marks;
+    final marks = editor.scheme.question(question);
     return Directionality(
       textDirection: labels.english ? TextDirection.ltr : TextDirection.rtl,
       child: Column(
@@ -124,9 +124,9 @@ class _BranchView extends StatelessWidget {
         : branch.prompt.trim().isEmpty
         ? labels.defaultPrompt(branch.type)
         : branch.prompt.trim();
+    final marks = letter == null ? null : editor.scheme.branch(branch);
     final notes = [
-      if (letter != null && branch.marks != null)
-        ('', marksCount(branch.marks!)),
+      if (marks != null) ('', marksCount(marks)),
       if (branch.type == BranchType.fillBlank &&
           branch.givenWords.trim().isNotEmpty)
         ('الكلمات: ', branch.givenWords.trim()),

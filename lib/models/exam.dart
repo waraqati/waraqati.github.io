@@ -303,6 +303,7 @@ class ExamQuestion {
     String? id,
     this.title = '',
     this.marks,
+    this.answer,
     List<Branch>? branches,
   }) : id = id ?? newId(),
        branches = branches ?? [Branch()];
@@ -311,12 +312,18 @@ class ExamQuestion {
     id: _text(json['id'], orElse: newId),
     title: _text(json['title']),
     marks: _number(json['marks']),
+    answer: _number(json['answer'])?.round(),
     branches: _maps(json['branches']).map(Branch.fromJson).toList(),
   );
 
   final String id;
   String title;
+
+  /// ما كتبه المدرس، أو null ليُقسم تلقائياً من درجة الامتحان.
   double? marks;
+
+  /// الترك: كم فرعاً أو نقطة يجيب عنها الطالب. null يعني الكل.
+  int? answer;
   List<Branch> branches;
 
   bool get isBlank => title.trim().isEmpty && branches.every((b) => b.isBlank);
@@ -329,6 +336,7 @@ class ExamQuestion {
     'id': id,
     'title': title,
     'marks': ?marks,
+    'answer': ?answer,
     'branches': [for (final branch in branches) branch.toJson()],
   };
 }
@@ -346,6 +354,8 @@ class ExamDraft {
     this.duration = '',
     this.heading = '',
     this.form = '',
+    this.total,
+    this.required,
     this.onePage = true,
     this.fontSize = defaultFontSize,
     PrintStyle? style,
@@ -373,6 +383,8 @@ class ExamDraft {
       teacher: _text(json['teacher']),
       duration: _text(json['duration']),
       heading: _text(json['heading']),
+      total: _number(json['total'])?.clamp(minTotal, maxTotal).toDouble(),
+      required: _number(json['required'])?.round(),
       form: forms.contains(json['form']) ? json['form'] as String : '',
       onePage: json['onePage'] != false,
       style: PrintStyle.fromJson(json['style']),
@@ -406,6 +418,14 @@ class ExamDraft {
 
   /// رمز النموذج في الترويسة: A أو B، والفارغ بلا رمز.
   String form;
+
+  /// درجة الامتحان كله، تُقسم على الأسئلة. null: مجموع ما كُتب للأسئلة.
+  double? total;
+
+  /// الترك بين الأسئلة: كم سؤالاً يجيب عنه الطالب. null يعني الكل.
+  int? required;
+  static const double minTotal = 10;
+  static const double maxTotal = 100;
   static const List<String> forms = ['', 'A', 'B'];
 
   /// تصغير الخط تلقائياً حتى تتسع الورقة في صفحة واحدة.
@@ -437,6 +457,8 @@ class ExamDraft {
     'duration': duration,
     'heading': heading,
     'form': form,
+    'total': ?total,
+    'required': ?required,
     'onePage': onePage,
     'fontSize': fontSize,
     'style': style.toJson(),

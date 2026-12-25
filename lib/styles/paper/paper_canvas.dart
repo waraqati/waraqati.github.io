@@ -263,7 +263,7 @@ class _PaperCanvasState extends State<PaperCanvas> with WidgetsBindingObserver {
   }
 
   Widget _tools() {
-    final marks = _editor.question.marks;
+    final marks = _editor.scheme.question(_editor.question);
     Widget zoom(IconData icon, String tip, int to) => IconButton(
       tooltip: tip,
       constraints: const BoxConstraints(minWidth: 44, minHeight: 48),

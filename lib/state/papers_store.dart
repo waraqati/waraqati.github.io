@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../app/app_info.dart';
 import '../models/arabic_text.dart';
 import '../models/exam.dart';
+import '../models/exam_labels.dart';
 import '../models/print_style.dart';
 import '../models/subject.dart';
 import 'home_controller.dart';
@@ -30,6 +31,7 @@ class PapersStore extends ChangeNotifier {
   static const String _paperKey = '${AppInfo.storagePrefix}paper.';
   static const String _gradeKey = '${AppInfo.storagePrefix}last_grade';
   static const String _schoolKey = '${AppInfo.storagePrefix}last_school';
+  static const String _totalKey = '${AppInfo.storagePrefix}last_total';
   static const String _teacherKey = '${AppInfo.storagePrefix}last_teacher';
   static const String _styleKey = '${AppInfo.storagePrefix}last_style';
 
@@ -37,6 +39,10 @@ class PapersStore extends ChangeNotifier {
   final DateTime Function() _now;
   final Map<String, ExamDraft> _papers = {};
   int unreadable = 0;
+
+  /// درجة الامتحان في آخر ورقة.
+  double get lastTotal =>
+      double.tryParse(_prefs.getString(_totalKey) ?? '') ?? ExamDraft.maxTotal;
 
   DateTime get now => _now();
   int get count => _papers.length;
@@ -88,6 +94,7 @@ class PapersStore extends ChangeNotifier {
     required PaperKind kind,
     required String grade,
     required int questions,
+    double? total,
   }) async {
     final time = _now();
     final paper = ExamDraft(
@@ -95,6 +102,7 @@ class PapersStore extends ChangeNotifier {
       subject: subject,
       kind: kind,
       grade: grade,
+      total: total,
       // ما كتبه المدرس في آخر ورقة، كي لا يعيده كل مرة.
       school: _prefs.getString(_schoolKey) ?? '',
       teacher: _prefs.getString(_teacherKey) ?? '',
@@ -130,6 +138,9 @@ class PapersStore extends ChangeNotifier {
     _papers[paper.id] = paper;
     if (paper.grade.isNotEmpty) await _write(_gradeKey, paper.grade);
     if (paper.school.isNotEmpty) await _write(_schoolKey, paper.school);
+    if (paper.total case final total?) {
+      await _write(_totalKey, formatNumber(total));
+    }
     if (paper.teacher.isNotEmpty) await _write(_teacherKey, paper.teacher);
     await _write(_styleKey, jsonEncode(paper.style.toJson()));
     notifyListeners();

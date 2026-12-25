@@ -28,6 +28,7 @@ class _NewPaperScreenState extends State<NewPaperScreen> {
   late String _grade = context.read<PapersStore>().lastGrade;
   PaperKind _kind = PaperKind.monthly;
   int _questions = 5;
+  late double _total = context.read<PapersStore>().lastTotal;
   bool _busy = false;
 
   Future<void> _pickKind() async {
@@ -38,7 +39,16 @@ class _NewPaperScreenState extends State<NewPaperScreen> {
       label: (kind) => kind.label,
       current: _kind,
     );
-    if (value != null && mounted) setState(() => _kind = value);
+    if (value == null || !mounted) return;
+    setState(() {
+      // المراجعة بلا درجة عادة، والامتحان بدرجته السابقة.
+      if (value == PaperKind.review) {
+        _total = 0;
+      } else if (_kind == PaperKind.review && _total == 0) {
+        _total = context.read<PapersStore>().lastTotal;
+      }
+      _kind = value;
+    });
   }
 
   Future<void> _pickSubject() async {
@@ -68,6 +78,11 @@ class _NewPaperScreenState extends State<NewPaperScreen> {
     if (value != null && mounted) setState(() => _questions = value);
   }
 
+  Future<void> _pickTotal() async {
+    final value = await pickTotal(context, _total);
+    if (value != null && mounted) setState(() => _total = value);
+  }
+
   Future<void> _start() async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -76,6 +91,7 @@ class _NewPaperScreenState extends State<NewPaperScreen> {
       kind: _kind,
       grade: _grade,
       questions: _questions,
+      total: _total == 0 ? null : _total,
     );
     if (!mounted) return;
     if (paper == null) {
@@ -182,6 +198,10 @@ class _NewPaperScreenState extends State<NewPaperScreen> {
                             choice(_grade, _pickGrade),
                             word(_kind.containing),
                             choice(questionsCount(_questions), _pickQuestions),
+                            word(
+                              _kind == PaperKind.review ? 'ودرجتها' : 'ودرجته',
+                            ),
+                            choice(totalLabel(_total), _pickTotal),
                           ],
                         ),
                         const SizedBox(height: 20),

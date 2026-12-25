@@ -21,7 +21,7 @@ const List<BranchType> kBasicTypes = [
   BranchType.free,
 ];
 
-/// أدوات فرع واحد: نوعه وصيغته ودرجته وأسطر الإجابة.
+/// أدوات فرع واحد: نوعه وصيغته وأسطر الإجابة.
 Future<void> showBranchSheet(
   BuildContext context,
   PaperEditor editor,
@@ -180,17 +180,6 @@ class _BranchTools extends StatelessWidget {
                 labelText: 'كلمات معطاة (اختياري)',
               ),
             ),
-          if (branches.length > 1)
-            _Gap(
-              child: MarksField(
-                label: 'درجة الفرع',
-                value: branch.marks,
-                onChanged: (v) => editor.edit(
-                  field: '${branch.id}.marks',
-                  () => branch.marks = v,
-                ),
-              ),
-            ),
           if (type == BranchType.choice)
             _Stepper(
               label: 'عدد الخيارات',
@@ -343,14 +332,14 @@ class MarksField extends StatefulWidget {
     required this.label,
     required this.value,
     required this.onChanged,
-    this.autofocus = false,
+    this.hint = 'مثل: 20',
     this.onDone,
   });
 
   final String label;
   final double? value;
   final ValueChanged<double?> onChanged;
-  final bool autofocus;
+  final String hint;
   final VoidCallback? onDone;
 
   @override
@@ -379,13 +368,13 @@ class _MarksFieldState extends State<MarksField> {
   @override
   Widget build(BuildContext context) => TextField(
     controller: _text,
-    autofocus: widget.autofocus,
     keyboardType: const TextInputType.numberWithOptions(decimal: true),
     onChanged: _changed,
     onSubmitted: (_) => widget.onDone?.call(),
     decoration: InputDecoration(
       labelText: widget.label,
-      hintText: 'مثل: 20',
+      hintText: widget.hint,
+      floatingLabelBehavior: FloatingLabelBehavior.always,
       errorText: _wrong ? 'اكتب رقماً أكبر من صفر' : null,
     ),
   );

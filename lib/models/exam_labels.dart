@@ -30,6 +30,44 @@ class ExamLabels {
       ? '${formatNumber(value)} ${value == 1 ? 'mark' : 'marks'}'
       : marksCount(value);
 
+  /// «أجب عن فرعين فقط».
+  String answerOnly(int count, {required bool branches}) => english
+      ? 'Answer $count ${branches ? 'branch' : 'point'}'
+            '${count == 1
+                ? ''
+                : branches
+                ? 'es'
+                : 's'} only'
+      : branches
+      ? 'أجب عن ${_masculine(count, 'فرع', 'فرعين', 'فروع')} فقط'
+      : 'أجب عن ${switch (count) {
+          1 => 'نقطة واحدة',
+          2 => 'نقطتين',
+          >= 3 && <= 10 => '${_fewPoints[count - 3]} نقاط',
+          _ => '$count نقطة',
+        }} فقط';
+
+  /// «ملاحظة: الإجابة عن أربعة أسئلة فقط».
+  String answerQuestions(int count) => english
+      ? 'Note: Answer $count question${count == 1 ? '' : 's'} only'
+      : 'ملاحظة: الإجابة عن ${_masculine(count, 'سؤال', 'سؤالين', 'أسئلة')} فقط';
+
+  static const List<String> _few = [
+    'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة', //
+  ];
+
+  static const List<String> _fewPoints = [
+    'ثلاث', 'أربع', 'خمس', 'ست', 'سبع', 'ثماني', 'تسع', 'عشر', //
+  ];
+
+  static String _masculine(int n, String one, String two, String many) =>
+      switch (n) {
+        1 => '$one واحد',
+        2 => two,
+        >= 3 && <= 10 => '${_few[n - 3]} $many',
+        _ => '$n $one',
+      };
+
   String question(int index) => english ? 'Q${index + 1}' : 'س${index + 1}';
 
   static const List<String> _ordinals = [

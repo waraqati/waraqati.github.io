@@ -101,7 +101,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('س3'), findsOneWidget);
     expect(find.text('س4'), findsNothing);
-    expect(find.text('محفوظ على الجهاز'), findsOneWidget);
+    expect(find.text('محفوظ على الجهاز، المجموع 100'), findsOneWidget);
     await tester.tap(find.text('الفيزياء، امتحان شهري'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'فيزياء الشهر الأول');
@@ -257,15 +257,27 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('ابدأ الورقة'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('الدرجة'));
+    // خمسة أسئلة من 100: كل سؤال 20 تلقائياً، واليدوي يغيّر ما بقي.
+    await tester.tap(find.text('20 درجة'));
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.byType(TextField),
-      ),
-      '٢٠',
-    );
+    final field = find.widgetWithText(TextField, 'الدرجة');
+    expect(find.text('تلقائي: 20'), findsOneWidget);
+    await tester.enterText(field, '٤٠');
+    await tester.pumpAndSettle();
+    expect(find.text('توزيع تلقائي'), findsOneWidget);
+    await tester.tap(find.text('تم'));
+    await tester.pumpAndSettle();
+    expect(find.text('40 درجة'), findsOneWidget);
+    await tester.tap(find.text('س2'));
+    await tester.pumpAndSettle();
+    expect(find.text('15 درجة'), findsOneWidget);
+    await tester.tap(find.text('س1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('40 درجة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('توزيع تلقائي'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, isEmpty);
     await tester.tap(find.text('تم'));
     await tester.pumpAndSettle();
     expect(find.text('20 درجة'), findsOneWidget);

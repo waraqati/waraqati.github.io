@@ -7,6 +7,7 @@ import 'package:pdf/pdf.dart';
 import '../images/paper_images.dart';
 import '../models/exam.dart';
 import '../models/exam_labels.dart';
+import '../models/mark_scheme.dart';
 import '../models/print_style.dart';
 import 'pdf_fonts.dart';
 import 'text_layout.dart';
@@ -269,6 +270,7 @@ class _PaperBuilder {
   ];
 
   final ExamDraft paper;
+  late final MarkScheme _marks = MarkScheme(paper, all: draft);
   final ExamLabels labels;
   final TextLayout layout;
   final double size;
@@ -428,7 +430,7 @@ class _PaperBuilder {
     String field(String ar, String en, String value) => ar.isEmpty
         ? value.trim()
         : '${labels.english ? en : ar}: ${value.trim()}';
-    final total = paper.questions.fold(0.0, (s, q) => s + (q.marks ?? 0));
+    final total = _marks.printed;
     const side = _width * 0.33;
     List<TextLine> column(List<(String, String, String)> rows) => [
       for (final (ar, en, value) in rows)
@@ -525,6 +527,8 @@ class _PaperBuilder {
           ..drawLine(_margin, top - 5, _margin + _width, top - 5)
           ..strokePath();
       }),
+      if (MarkScheme.neededQuestions(paper, all: draft) case final count?)
+        ..._centered(_digits(labels.answerQuestions(count)), strong),
     ];
   }
 
@@ -560,6 +564,11 @@ class _PaperBuilder {
       usedPrompt = true;
     }
 
+    if (MarkScheme.needed(question, all: draft) case final count?) {
+      final note = labels.answerOnly(count, branches: branches.length > 1);
+      title = title.isEmpty ? note : '$title ($note)';
+    }
+
     final groups = <List<_Band>>[];
     for (var i = 0; i < branches.length; i++) {
       groups.addAll(
@@ -573,7 +582,7 @@ class _PaperBuilder {
     }
     final bar = [
       _gap(0.35),
-      ..._tagged(titleId, _titleBar(title, question.marks, number)),
+      ..._tagged(titleId, _titleBar(title, _marks.question(question), number)),
       _gap(0.3),
     ];
     // العنوان لا يبقى وحيداً في آخر الصفحة.
@@ -650,6 +659,7 @@ class _PaperBuilder {
     final groups = <List<_Band>>[];
     final head = <_Band>[];
     final free = branch.type == BranchType.free;
+    final marks = _marks.branch(branch);
     final prompt = showPrompt ? _prompt(branch) : '';
     // الفرع الحر المرقّم: الحرف يسبق نصه الأول مباشرة.
     final letterOnItem = letter != null && prompt.isEmpty;
@@ -659,9 +669,9 @@ class _PaperBuilder {
           prompt,
           strong,
           marker: letter == null ? null : '$letter)',
-          end: branch.marks == null || letter == null
+          end: marks == null || letter == null
               ? null
-              : _digits('(${labels.marks(branch.marks!)})'),
+              : _digits('(${labels.marks(marks)})'),
           spot: PaperSpot.prompt(branch),
         ),
       );
@@ -743,8 +753,8 @@ class _PaperBuilder {
                 ? null
                 : _digits('${stem ? number : number + 1}-'),
             hang: free && letter != null,
-            end: firstWithLetter && branch.marks != null
-                ? _digits('(${labels.marks(branch.marks!)})')
+            end: firstWithLetter && marks != null
+                ? _digits('(${labels.marks(marks)})')
                 : branch.type == BranchType.trueFalse
                 ? '(          )'
                 : null,

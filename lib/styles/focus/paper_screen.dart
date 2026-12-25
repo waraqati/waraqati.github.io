@@ -12,9 +12,9 @@ import '../../widgets/centered_body.dart';
 import '../../widgets/palm_mark.dart';
 import '../paper/paper_canvas.dart';
 import '../ui_style.dart';
-import 'branch_sheet.dart';
 import 'editor_bars.dart';
 import 'paper_settings_screen.dart';
+import 'marks_sheet.dart';
 import 'preview_screen.dart';
 import 'question_view.dart';
 import 'subject_look.dart';
@@ -87,31 +87,7 @@ class _PaperScreenState extends State<PaperScreen> {
     );
   }
 
-  Future<void> _editMarks() => showDialog<void>(
-    context: _inside.currentContext!,
-    builder: (dialog) {
-      final id = _editor.question.id;
-      return AlertDialog(
-        title: const Text('درجة السؤال'),
-        content: MarksField(
-          label: 'الدرجة',
-          value: _editor.question.marks,
-          autofocus: true,
-          onDone: () => Navigator.of(dialog).pop(),
-          onChanged: (v) => _editor.edit(
-            field: '$id.marks',
-            () => _editor.question.marks = v,
-          ),
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.of(dialog).pop(),
-            child: const Text('تم'),
-          ),
-        ],
-      );
-    },
-  );
+  Future<void> _editMarks() => showMarksSheet(_inside.currentContext!, _editor);
 
   void _run(_QuestionAction action) {
     switch (action) {
@@ -266,7 +242,8 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final failed = editor.saveState == SaveState.failed;
-    final total = editor.totalMarks;
+    final scheme = editor.scheme;
+    final total = scheme.printed;
     Widget travel(IconData icon, String tip, VoidCallback? onTap) => IconButton(
       tooltip: tip,
       color: look.onColor,
@@ -323,7 +300,10 @@ class _TopBar extends StatelessWidget {
                             SaveState.failed => 'تعذّر الحفظ، اضغط للمحاولة',
                           },
                           if (total > 0 && !failed)
-                            'المجموع ${formatNumber(total)}',
+                            scheme.problem != null
+                                ? 'المجموع ${formatNumber(scheme.sum)} من '
+                                      '${formatNumber(total)}'
+                                : 'المجموع ${formatNumber(total)}',
                         ].join('، '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

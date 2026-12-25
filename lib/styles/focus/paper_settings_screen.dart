@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme.dart';
 import '../../models/exam.dart';
 import '../../models/exam_labels.dart';
+import '../../models/mark_scheme.dart';
 import '../../models/print_style.dart';
 import '../../models/subject.dart';
 import '../../state/paper_editor.dart';
@@ -145,6 +146,7 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
                   style.authority,
                   _paper.school,
                   if (_paper.form.isNotEmpty) 'نموذج ${_paper.form}',
+                  if (_paper.total != null) totalLabel(_paper.total),
                   if (style.studentLine) 'سطر الاسم',
                 ], 'ظاهرة')
               : 'مخفية',
@@ -353,6 +355,22 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
         hint: 'مثل: ثانوية البصرة للبنين',
       ),
       _formPicker(),
+      _row('درجة الامتحان', totalLabel(_paper.total), () async {
+        final value = await pickTotal(context, _paper.total);
+        if (value != null && mounted) {
+          _editor.edit(() => _paper.total = value == 0 ? null : value);
+        }
+      }),
+      if (_paper.questions.length > 1) _requiredPicker(),
+      if (_editor.scheme.problem case final problem?)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Text(
+            problem,
+            style: TextStyle(height: 1.6, color: AppColors.danger),
+          ),
+        ),
+      const SizedBox(height: 8),
       _field(
         'عنوان الامتحان وسط الترويسة',
         _paper.heading,
@@ -436,6 +454,18 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
   }
 
   // ---- الصفوف ----
+
+  Widget _requiredPicker() {
+    final count = _paper.questions.length;
+    final need = MarkScheme.neededQuestions(_paper, all: true);
+    return _pick<int>(
+      'الترك بين الأسئلة',
+      need ?? count,
+      [for (var n = count; n >= 1; n--) n],
+      (n) => n == count ? 'يجيب عن الكل' : 'يجيب عن $n من $count',
+      (n) => _paper.required = n == count ? null : n,
+    );
+  }
 
   Widget _formPicker() => Padding(
     padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),

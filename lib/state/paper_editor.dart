@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../math/equations.dart';
 import '../models/exam.dart';
+import '../models/mark_scheme.dart';
 import '../models/rich_text.dart';
 import 'papers_store.dart';
 
@@ -77,8 +78,8 @@ class PaperEditor extends ChangeNotifier {
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
 
-  double get totalMarks =>
-      _paper.questions.fold(0, (sum, q) => sum + (q.marks ?? 0));
+  /// الدرجات كما تظهر أثناء الكتابة، ومعها الأسئلة التي لم تُكتب بعد.
+  MarkScheme get scheme => MarkScheme(_paper, all: true);
 
   Branch? branch(String id) {
     for (final b in question.branches) {
@@ -272,6 +273,7 @@ class PaperEditor extends ChangeNotifier {
         ExamQuestion(
           title: source.title,
           marks: source.marks,
+          answer: source.answer,
           branches: [for (final b in source.branches) _copyBranch(b)],
         ),
       );

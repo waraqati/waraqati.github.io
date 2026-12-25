@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app/theme.dart';
+import '../models/exam.dart';
+import '../models/exam_labels.dart';
 
 const List<String> kGrades = [
   'الأول الابتدائي',
@@ -51,31 +53,56 @@ Future<T?> pickOne<T>(
           ),
         ),
         Flexible(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
-            children: [
-              for (final value in values)
-                ListTile(
-                  minTileHeight: 52,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+          // لون السطر المختار لا يخرج فوق العنوان عند السحب.
+          child: Material(
+            type: MaterialType.transparency,
+            clipBehavior: Clip.hardEdge,
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+              children: [
+                for (final value in values)
+                  ListTile(
+                    minTileHeight: 52,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    selected: value == current,
+                    selectedTileColor: AppColors.tint,
+                    selectedColor: accentOf(context),
+                    title: Text(label(value)),
+                    trailing: value == current ? const Icon(Icons.check) : null,
+                    onTap: () => Navigator.of(sheet).pop(value),
                   ),
-                  selected: value == current,
-                  selectedTileColor: AppColors.tint,
-                  selectedColor: accentOf(context),
-                  title: Text(label(value)),
-                  trailing: value == current ? const Icon(Icons.check) : null,
-                  onTap: () => Navigator.of(sheet).pop(value),
-                ),
-              if (footer != null) footer(sheet),
-            ],
+                if (footer != null) footer(sheet),
+              ],
+            ),
           ),
         ),
       ],
     ),
   );
 }
+
+/// درجة الامتحان: من 10 إلى 100، وصفر يعني بلا درجة.
+Future<double?> pickTotal(BuildContext context, double? current) =>
+    pickOne<double>(
+      context,
+      title: 'درجة الامتحان',
+      values: [
+        for (final v in {
+          0.0,
+          for (var v = ExamDraft.maxTotal; v >= ExamDraft.minTotal; v -= 5) v,
+          ?current,
+        })
+          v,
+      ],
+      label: totalLabel,
+      current: current ?? 0,
+    );
+
+String totalLabel(double? value) =>
+    value == null || value == 0 ? 'بلا درجة' : 'من ${formatNumber(value)}';
 
 Future<String?> pickGrade(BuildContext context, String current) async {
   const other = '\u0000';
