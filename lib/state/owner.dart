@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app/app_info.dart';
+import 'google_door.dart' if (dart.library.js_interop) 'google_door_web.dart';
 import 'subscriber_sync.dart';
 
 class SubscriberEntry {
@@ -27,7 +28,7 @@ class OwnerProblem implements Exception {
 /// دخول مالك التطبيق وقراءة المشتركين. من هو المالك تقرره قواعد القاعدة
 /// في مشروع Firebase، لا هذا الملف: غيره يدخل ولا يقرأ شيئاً.
 class Owner extends ChangeNotifier {
-  Owner(this._prefs, {http.Client? client})
+  Owner(this._prefs, {http.Client? client, this.google = openGoogleDoor})
     : _client = client ?? http.Client(),
       _refresh = _prefs.getString(_key) ?? '';
 
@@ -38,6 +39,7 @@ class Owner extends ChangeNotifier {
 
   final SharedPreferences _prefs;
   final http.Client _client;
+  final Future<String> Function(String email) google;
   String _refresh;
   String _token = '';
   DateTime _tokenEnd = DateTime(0);
@@ -57,6 +59,35 @@ class Owner extends ChangeNotifier {
       'password': password,
       'returnSecureToken': true,
     });
+    return _enter(reply);
+  }
+
+  /// الموقع: Google تتأكد أن الإيميل له، فلا يرى التطبيق كلمة سر.
+  Future<List<SubscriberEntry>> signInWithGoogle(String email) async {
+    final String text;
+    try {
+      text = await google(email);
+    } on Object catch (error) {
+      debugPrint('google door failed: $error');
+      throw const OwnerProblem(_later);
+    }
+    final reply = jsonDecode(text) as Map<String, dynamic>;
+    final code = reply['error'] as String?;
+    if (code != null) {
+      debugPrint('google door: $code');
+      throw OwnerProblem(switch (code) {
+        'auth/popup-closed-by-user' ||
+        'auth/cancelled-popup-request' => 'أُغلقت نافذة Google قبل الإكمال',
+        'auth/popup-blocked' =>
+          'المتصفح منع نافذة Google. اسمح بالنوافذ المنبثقة ثم حاول',
+        'auth/network-request-failed' => _offline,
+        _ => 'تعذّر الدخول بحساب Google ($code)',
+      });
+    }
+    return _enter(reply);
+  }
+
+  Future<List<SubscriberEntry>> _enter(Map<String, dynamic> reply) async {
     _keep('${reply['idToken']}', '${reply['expiresIn']}');
     final list = await _read();
     _refresh = '${reply['refreshToken']}';
@@ -139,8 +170,7 @@ class Owner extends ChangeNotifier {
       );
       if (reply.statusCode == 403) {
         throw const OwnerProblem(
-          'هذا الحساب لا يفتح القائمة. إن كان إيميل المالك، فاضغط «أول مرة '
-          'أو نسيت كلمة السر» وافتح الرابط الذي يصلك.',
+          'هذا الحساب لا يفتح القائمة. ادخل بإيميل مالك التطبيق.',
         );
       }
       if (reply.statusCode != 200) throw const OwnerProblem(_later);
@@ -196,10 +226,11 @@ class Owner extends ChangeNotifier {
       return await send().timeout(const Duration(seconds: 25));
     } on Exception catch (error) {
       debugPrint('owner request failed: $error');
-      throw const OwnerProblem('لا يوجد اتصال. تأكد من الإنترنت ثم حاول');
+      throw const OwnerProblem(_offline);
     }
   }
 
+  static const String _offline = 'لا يوجد اتصال. تأكد من الإنترنت ثم حاول';
   static const String _exists = 'الحساب موجود';
   static const String _later = 'تعذّر الاتصال بالقاعدة. حاول بعد قليل';
 }

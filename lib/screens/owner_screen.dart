@@ -5,13 +5,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../app/theme.dart';
+import '../state/google_door.dart'
+    if (dart.library.js_interop) '../state/google_door_web.dart';
 import '../state/owner.dart';
 import '../state/subscriber.dart';
 import '../widgets/centered_body.dart';
 
 /// نافذة المالك: دخول أول مرة، ثم عدد المشتركين وإيميلاتهم.
 class OwnerScreen extends StatefulWidget {
-  const OwnerScreen({super.key});
+  const OwnerScreen({super.key, this.google});
+
+  /// للاختبارات. وإلا فالموقع بنافذة Google، وأندرويد بكلمة السر.
+  final bool? google;
 
   @override
   State<OwnerScreen> createState() => _OwnerScreenState();
@@ -27,13 +32,23 @@ class _OwnerScreenState extends State<OwnerScreen> {
   String? _news;
   bool _busy = false;
   bool _hidden = true;
+  late bool _google;
 
   @override
   void initState() {
     super.initState();
     _owner = context.read<Owner>();
     _email.text = context.read<Subscriber>().email;
-    if (_owner.signedIn) unawaited(_run(_reload));
+    _google = widget.google ?? googleDoorOpens;
+    if (_owner.signedIn) {
+      unawaited(_run(_reload));
+    } else if (_google) {
+      unawaited(
+        prepareGoogleDoor().catchError(
+          (Object error) => debugPrint('google door missing: $error'),
+        ),
+      );
+    }
   }
 
   @override
@@ -64,6 +79,10 @@ class _OwnerScreenState extends State<OwnerScreen> {
 
   Future<void> _signIn() => _run(() async {
     _checkEmail();
+    if (_google) {
+      _list = await _owner.signInWithGoogle(Subscriber.clean(_email.text));
+      return;
+    }
     if (_password.text.isEmpty) throw const OwnerProblem('اكتب كلمة السر');
     _list = await _owner.signIn(Subscriber.clean(_email.text), _password.text);
     TextInput.finishAutofillContext();
@@ -133,7 +152,10 @@ class _OwnerScreenState extends State<OwnerScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'هذه الصفحة لصاحب التطبيق فقط، يرى منها من اشترك.',
+                _google
+                    ? 'لصاحب التطبيق فقط. اكتب إيميلك، ثم تتأكد Google أنه لك '
+                          'وتظهر قائمة المشتركين.'
+                    : 'هذه الصفحة لصاحب التطبيق فقط، يرى منها من اشترك.',
                 style: TextStyle(color: AppColors.muted, height: 1.7),
               ),
               const SizedBox(height: 18),
@@ -141,33 +163,38 @@ class _OwnerScreenState extends State<OwnerScreen> {
                 controller: _email,
                 textDirection: TextDirection.ltr,
                 keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
+                textInputAction: _google
+                    ? TextInputAction.done
+                    : TextInputAction.next,
+                onSubmitted: _google ? (_) => _signIn() : null,
                 autofillHints: const [AutofillHints.username],
                 autocorrect: false,
                 enableSuggestions: false,
                 decoration: const InputDecoration(labelText: 'الإيميل'),
               ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _password,
-                textDirection: TextDirection.ltr,
-                obscureText: _hidden,
-                textInputAction: TextInputAction.done,
-                autofillHints: const [AutofillHints.password],
-                onSubmitted: (_) => _signIn(),
-                decoration: InputDecoration(
-                  labelText: 'كلمة السر',
-                  suffixIcon: IconButton(
-                    tooltip: _hidden ? 'إظهار' : 'إخفاء',
-                    onPressed: () => setState(() => _hidden = !_hidden),
-                    icon: Icon(
-                      _hidden
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+              if (!_google) ...[
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _password,
+                  textDirection: TextDirection.ltr,
+                  obscureText: _hidden,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.password],
+                  onSubmitted: (_) => _signIn(),
+                  decoration: InputDecoration(
+                    labelText: 'كلمة السر',
+                    suffixIcon: IconButton(
+                      tooltip: _hidden ? 'إظهار' : 'إخفاء',
+                      onPressed: () => setState(() => _hidden = !_hidden),
+                      icon: Icon(
+                        _hidden
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
                     ),
                   ),
                 ),
-              ),
+              ],
               if (_problem != null) _message(_problem!, bad: true),
               if (_news != null) _message(_news!, bad: false),
               const SizedBox(height: 18),
@@ -176,10 +203,21 @@ class _OwnerScreenState extends State<OwnerScreen> {
                 child: Text(_busy ? 'لحظة…' : 'دخول'),
               ),
               const SizedBox(height: 8),
-              TextButton(
-                onPressed: _busy ? null : _sendLink,
-                child: const Text('أول مرة أو نسيت كلمة السر'),
-              ),
+              if (_google)
+                TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () => setState(() {
+                          _google = false;
+                          _problem = null;
+                        }),
+                  child: const Text('الدخول بكلمة سر بدلاً من Google'),
+                )
+              else
+                TextButton(
+                  onPressed: _busy ? null : _sendLink,
+                  child: const Text('أول مرة أو نسيت كلمة السر'),
+                ),
             ],
           ),
         ),

@@ -25,6 +25,7 @@ void main() {
     WidgetTester tester, {
     int read = 200,
     Map<String, Object> saved = const {},
+    String? google,
   }) async {
     SharedPreferences.setMockInitialValues(saved);
     final prefs = await SharedPreferences.getInstance();
@@ -68,12 +69,15 @@ void main() {
       MultiProvider(
         providers: [
           ChangeNotifierProvider(create: (_) => Subscriber(prefs)),
-          ChangeNotifierProvider(create: (_) => Owner(prefs, client: client)),
+          ChangeNotifierProvider(
+            create: (_) =>
+                Owner(prefs, client: client, google: (_) async => google ?? ''),
+          ),
         ],
-        child: const MaterialApp(
+        child: MaterialApp(
           home: Directionality(
             textDirection: TextDirection.rtl,
-            child: OwnerScreen(),
+            child: OwnerScreen(google: google != null),
           ),
         ),
       ),
@@ -130,5 +134,32 @@ void main() {
     expect(find.textContaining('أُرسل رابط'), findsOneWidget);
     expect(calls.last.url.path, endsWith(':sendOobCode'));
     expect(calls.last.body, contains('PASSWORD_RESET'));
+  });
+
+  testWidgets('الموقع: إيميل فقط ثم Google', (tester) async {
+    final (prefs, _) = await pump(
+      tester,
+      google: '{"idToken":"T","refreshToken":"R"}',
+    );
+    await tester.enterText(find.byType(TextField), 'boss@gmail.com');
+    await tester.tap(find.text('دخول'));
+    await tester.pumpAndSettle();
+    expect(find.text('ali@gmail.com'), findsOneWidget);
+    expect(prefs.getString('waraqati_exams.owner'), 'R');
+  });
+
+  testWidgets('إغلاق نافذة Google لا يدخل', (tester) async {
+    final (prefs, _) = await pump(
+      tester,
+      google: '{"error":"auth/popup-closed-by-user"}',
+    );
+    await tester.enterText(find.byType(TextField), 'boss@gmail.com');
+    await tester.tap(find.text('دخول'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('أُغلقت نافذة Google'), findsOneWidget);
+    expect(prefs.getString('waraqati_exams.owner'), isNull);
+    await tester.tap(find.textContaining('الدخول بكلمة سر'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNWidgets(2));
   });
 }
