@@ -18,6 +18,40 @@ enum QuestionNumbering {
   final String label;
 }
 
+/// خط الترويسة أو التذييل وحده. القيمة null تتبع خط الأسئلة.
+class ZoneFont {
+  ZoneFont({this.font, this.size, this.bold, this.color});
+
+  factory ZoneFont.fromJson(Object? source) {
+    final json = source is Map<String, dynamic> ? source : const {};
+    final size = json['size'];
+    final color = json['color'];
+    return ZoneFont(
+      font: PrintFont.values.where((f) => f.name == json['font']).firstOrNull,
+      size: size is num ? size.toDouble().clamp(minSize, maxSize) : null,
+      bold: json['bold'] is bool ? json['bold'] as bool : null,
+      color: color is int ? color & 0xFFFFFF : null,
+    );
+  }
+
+  static const double minSize = 9;
+  static const double maxSize = 20;
+
+  PrintFont? font;
+  double? size;
+  bool? bold;
+
+  /// ‎0xRRGGBB، والأسود صفر.
+  int? color;
+
+  Map<String, dynamic> toJson() => {
+    'font': ?font?.name,
+    'size': ?size,
+    'bold': ?bold,
+    'color': ?color,
+  };
+}
+
 /// شكل الورقة المطبوعة. آخر اختيار للمدرس يصير الافتراضي للورقة التالية.
 class PrintStyle {
   PrintStyle({
@@ -38,7 +72,10 @@ class PrintStyle {
     this.authority = '',
     this.principal = '',
     this.footerText = '',
-  });
+    ZoneFont? headerFont,
+    ZoneFont? footerFont,
+  }) : headerFont = headerFont ?? ZoneFont(),
+       footerFont = footerFont ?? ZoneFont();
 
   factory PrintStyle.fromJson(Object? source) {
     final json = source is Map<String, dynamic> ? source : const {};
@@ -70,6 +107,8 @@ class PrintStyle {
       authority: text('authority'),
       principal: text('principal'),
       footerText: text('footerText'),
+      headerFont: ZoneFont.fromJson(json['headerFont']),
+      footerFont: ZoneFont.fromJson(json['footerFont']),
     );
   }
 
@@ -103,6 +142,9 @@ class PrintStyle {
   /// عبارة في آخر الورقة، مثل «مع تمنياتي لكم بالنجاح».
   String footerText;
 
+  final ZoneFont headerFont;
+  final ZoneFont footerFont;
+
   Map<String, dynamic> toJson() => {
     'font': font.name,
     'boldAll': boldAll,
@@ -121,5 +163,7 @@ class PrintStyle {
     'authority': authority,
     'principal': principal,
     'footerText': footerText,
+    'headerFont': headerFont.toJson(),
+    'footerFont': footerFont.toJson(),
   };
 }

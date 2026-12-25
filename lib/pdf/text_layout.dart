@@ -169,11 +169,15 @@ class TextLayout {
     this.scale = 1,
     this.boldAll = false,
     this.color = PdfColors.black,
+    this.font,
   });
 
   final PdfFonts fonts;
   final bool rtl;
   final bool boldAll;
+
+  /// خط هذا الجزء، أو null لخط الورقة.
+  final PrintFont? font;
 
   /// لون النص الذي لم يلوّنه المدرس.
   final PdfColor color;
@@ -184,7 +188,7 @@ class TextLayout {
   late final MathLayout _math = MathLayout(_PdfMeasure(this));
 
   TextLayout colored(PdfColor color) =>
-      TextLayout(fonts, rtl: true, scale: scale, color: color);
+      TextLayout(fonts, rtl: true, scale: scale, color: color, font: font);
 
   /// يستبدل ما لا يملكه خط المعادلات، ويسجّله لتنبيه المدرس.
   String mathText(String text) => String.fromCharCodes([
@@ -211,7 +215,7 @@ class TextLayout {
           style.color == null
               ? color
               : PdfColor.fromInt(0xFF000000 | style.color!),
-          style.font,
+          style.font ?? font,
         ),
       );
       final parts = text.split('\n');

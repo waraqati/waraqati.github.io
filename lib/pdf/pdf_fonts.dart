@@ -61,7 +61,10 @@ class PdfFontFiles {
     final text = jsonEncode(paper.toJson());
     return load(paper.style.font, [
       for (final font in PrintFont.values)
-        if (text.contains('[[@${font.name}:')) font,
+        if (text.contains('[[@${font.name}:') ||
+            paper.style.headerFont.font == font ||
+            paper.style.footerFont.font == font)
+          font,
     ], text.contains('$equationOpen${QuranRef.prefix}'));
   }
 

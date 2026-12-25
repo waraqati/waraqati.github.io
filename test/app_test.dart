@@ -165,7 +165,7 @@ void main() {
     }
     await tester.tap(find.byTooltip('إعدادات الورقة'));
     await tester.pumpAndSettle();
-    expect(find.text('معلومات الورقة'), findsOneWidget);
+    expect(find.text('معلومات الورقة والترويسة'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -397,11 +397,11 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tap('الخط');
+    await tap('خط الأسئلة');
     await tap('نوع الخط');
     await tap('أميري');
     expect(paper.style.font, PrintFont.amiri);
-    await tap('الترويسة');
+    await tap('معلومات الورقة والترويسة');
     await write('الجهة فوق اسم المدرسة', 'مديرية تربية البصرة');
     await write('عنوان الامتحان وسط الترويسة', 'امتحان الشهر الأول');
     await tap('التذييل');
@@ -410,10 +410,19 @@ void main() {
     await write('اسم المدير', 'علي حسن');
     await tap('خيارات متقدمة');
     await tap('إطار حول الصفحة');
-    await tap('الترويسة');
+    await tap('معلومات الورقة والترويسة');
     await write('اسم المدرسة', 'ثانوية البصرة');
     await tap('B');
+    await tap('حجم الخط');
+    await tap('16');
+    await tap('التذييل');
+    await tap('نوع الخط');
+    await tap('نسخ');
 
+    expect(paper.style.headerFont.size, 16);
+    expect(paper.style.headerFont.font, isNull);
+    expect(paper.style.footerFont.font, PrintFont.naskh);
+    expect(paper.style.font, PrintFont.amiri);
     expect(paper.heading, 'امتحان الشهر الأول');
     expect(paper.school, 'ثانوية البصرة');
     expect(paper.form, 'B');

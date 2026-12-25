@@ -11,7 +11,7 @@ import '../../widgets/bound_field.dart';
 import '../../widgets/centered_body.dart';
 import '../../widgets/pickers.dart';
 
-enum PaperSection { info, font, header, footer, advanced }
+enum PaperSection { header, font, footer, advanced }
 
 /// ألوان نص الورقة كلها داكنة بما يكفي للطباعة.
 const List<(int?, String)> _inks = [
@@ -42,14 +42,14 @@ String printStyleSummary(PrintStyle style) => [
   if (style.signatures) 'تواقيع',
 ].join('، ');
 
-/// كل ما يخص الورقة في مكان واحد: المعلومات والخط والترويسة والتذييل.
+/// كل ما يخص الورقة في مكان واحد: الترويسة ومعلوماتها، والخط، والتذييل.
 ///
 /// كل قسم يعرض قيمته وهو مطوي. التعديل يدخل في التراجع والحفظ التلقائي.
 class PaperSettingsScreen extends StatefulWidget {
   const PaperSettingsScreen({
     super.key,
     required this.editor,
-    this.open = PaperSection.info,
+    this.open = PaperSection.header,
     this.onPreview,
   });
 
@@ -122,35 +122,26 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _section(
-          PaperSection.info,
-          Icons.description_outlined,
-          'معلومات الورقة',
-          list([_paper.subject.label, _paper.kind.label, _paper.grade], ''),
-          _info,
+          PaperSection.header,
+          Icons.vertical_align_top,
+          'معلومات الورقة والترويسة',
+          list([
+            _paper.subject.label,
+            _paper.grade,
+            _paper.school,
+            if (_paper.total != null) totalLabel(_paper.total),
+            if (_paper.form.isNotEmpty) 'نموذج ${_paper.form}',
+            if (!style.header) 'الترويسة مخفية',
+          ], ''),
+          _header,
         ),
         _section(
           PaperSection.font,
           Icons.text_fields,
-          'الخط',
+          'خط الأسئلة',
           '${style.font.label}، $size، ${style.boldAll ? 'غامق' : 'عادي'}'
               '، ${_inkName(style.color)}',
           _font,
-        ),
-        _section(
-          PaperSection.header,
-          Icons.vertical_align_top,
-          'الترويسة',
-          style.header
-              ? list([
-                  if (style.basmala) 'البسملة',
-                  style.authority,
-                  _paper.school,
-                  if (_paper.form.isNotEmpty) 'نموذج ${_paper.form}',
-                  if (_paper.total != null) totalLabel(_paper.total),
-                  if (style.studentLine) 'سطر الاسم',
-                ], 'ظاهرة')
-              : 'مخفية',
-          _header,
         ),
         _section(
           PaperSection.footer,
@@ -257,43 +248,6 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
     );
   }
 
-  List<Widget> _info() => [
-    _field(
-      'اسم الورقة في «أوراقي»',
-      _paper.title,
-      'title',
-      (v) => _paper.title = v,
-    ),
-    _pick<PaperKind>(
-      'نوع الورقة',
-      _paper.kind,
-      PaperKind.values,
-      (kind) => kind.label,
-      (v) => _paper.kind = v,
-    ),
-    _pick<Subject>(
-      'المادة',
-      _paper.subject,
-      Subject.values,
-      (subject) => subject.fullName,
-      (v) => _paper.subject = v,
-    ),
-    _row('الصف', _paper.grade.isEmpty ? 'اختر الصف' : _paper.grade, () async {
-      final value = await pickGrade(context, _paper.grade);
-      if (value != null && mounted) {
-        _editor.edit(() => _paper.grade = value);
-      }
-    }),
-    const SizedBox(height: 8),
-    _field(
-      'الزمن',
-      _paper.duration,
-      'duration',
-      (v) => _paper.duration = v,
-      hint: 'مثل: ساعة واحدة',
-    ),
-  ];
-
   List<Widget> _font() => [
     _pick<PrintFont>(
       'نوع الخط',
@@ -336,25 +290,52 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
       ),
   ];
 
-  List<Widget> _header() => [
-    _flag('إظهار الترويسة', _style.header, (v) => _style.header = v),
-    _flag('البسملة', _style.basmala, (v) => _style.basmala = v),
-    if (_style.header) ...[
-      _flag(
-        'سطر اسم الطالب',
-        _style.studentLine,
-        (v) => _style.studentLine = v,
-        note: 'الاسم والشعبة والتاريخ',
-      ),
-      const SizedBox(height: 8),
+  List<Widget> _header() {
+    final shown = _style.header;
+    return [
       _field(
-        'اسم المدرسة',
-        _paper.school,
-        'school',
-        (v) => _paper.school = v,
-        hint: 'مثل: ثانوية البصرة للبنين',
+        'اسم الورقة في «أوراقي»',
+        _paper.title,
+        'title',
+        (v) => _paper.title = v,
       ),
-      _formPicker(),
+      if (shown) ...[
+        _field(
+          'اسم المدرسة',
+          _paper.school,
+          'school',
+          (v) => _paper.school = v,
+          hint: 'مثل: ثانوية البصرة للبنين',
+        ),
+        _field(
+          'الزمن',
+          _paper.duration,
+          'duration',
+          (v) => _paper.duration = v,
+          hint: 'مثل: ساعة واحدة',
+        ),
+      ],
+      _pick<Subject>(
+        'المادة',
+        _paper.subject,
+        Subject.values,
+        (subject) => subject.fullName,
+        (v) => _paper.subject = v,
+      ),
+      _row('الصف', _paper.grade.isEmpty ? 'اختر الصف' : _paper.grade, () async {
+        final value = await pickGrade(context, _paper.grade);
+        if (value != null && mounted) {
+          _editor.edit(() => _paper.grade = value);
+        }
+      }),
+      _pick<PaperKind>(
+        'نوع الورقة',
+        _paper.kind,
+        PaperKind.values,
+        (kind) => kind.label,
+        (v) => _paper.kind = v,
+      ),
+      const _Head('الدرجة والنموذج'),
       _row('درجة الامتحان', totalLabel(_paper.total), () async {
         final value = await pickTotal(context, _paper.total);
         if (value != null && mounted) {
@@ -370,24 +351,91 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
             style: TextStyle(height: 1.6, color: AppColors.danger),
           ),
         ),
-      const SizedBox(height: 8),
-      _field(
-        'عنوان الامتحان وسط الترويسة',
-        _paper.heading,
-        'heading',
-        (v) => _paper.heading = v,
-        hint: ExamLabels.of(_paper).kind(_paper.kind),
+      if (shown) _formPicker(),
+      const _Head('شكل الترويسة'),
+      _flag('إظهار الترويسة', shown, (v) => _style.header = v),
+      _flag('البسملة', _style.basmala, (v) => _style.basmala = v),
+      if (shown) ...[
+        _flag(
+          'سطر اسم الطالب',
+          _style.studentLine,
+          (v) => _style.studentLine = v,
+          note: 'الاسم والشعبة والتاريخ',
+        ),
+        const SizedBox(height: 8),
+        _field(
+          'عنوان الامتحان وسط الترويسة',
+          _paper.heading,
+          'heading',
+          (v) => _paper.heading = v,
+          hint: ExamLabels.of(_paper).kind(_paper.kind),
+        ),
+        _field(
+          'الجهة فوق اسم المدرسة',
+          _style.authority,
+          'authority',
+          (v) => _style.authority = v,
+          hint: 'مثل: مديرية تربية البصرة',
+        ),
+      ],
+      if (shown || _style.basmala) ...[
+        const _Head('خط الترويسة'),
+        ..._zoneFont(
+          () => _style.headerFont,
+          bold: _style.boldAll,
+          note: 'العنوان غامق دائماً',
+        ),
+      ],
+    ];
+  }
+
+  /// خط الترويسة أو التذييل. ما لم يُغيَّر يتبع خط الأسئلة.
+  List<Widget> _zoneFont(
+    ZoneFont Function() zone, {
+    required bool bold,
+    String? note,
+  }) {
+    final now = zone();
+    (PrintFont?, String) font(PrintFont? f) => (f, f?.label ?? 'مثل الأسئلة');
+    (double?, String) size(double? s) =>
+        (s, s == null ? 'تلقائي' : formatNumber(s));
+    const same = (null, 'مثل الأسئلة');
+    // الأسود هنا قيمة صريحة، فالأسئلة قد تكون بلون آخر.
+    final inks = [for (final (color, name) in _inks) (color ?? 0, name)];
+    return [
+      _pick<(PrintFont?, String)>(
+        'نوع الخط',
+        font(now.font),
+        [font(null), for (final f in PrintFont.values) font(f)],
+        (f) => f.$2,
+        (v) => zone().font = v.$1,
       ),
-      _field(
-        'الجهة فوق اسم المدرسة',
-        _style.authority,
-        'authority',
-        (v) => _style.authority = v,
-        hint: 'مثل: مديرية تربية البصرة',
+      _pick<(double?, String)>(
+        'حجم الخط',
+        size(now.size),
+        [
+          size(null),
+          for (var s = ZoneFont.minSize; s <= ZoneFont.maxSize; s++) size(s),
+        ],
+        (s) => s.$2,
+        (v) => zone().size = v.$1,
       ),
-      const _Note('الصف والمادة والزمن من «معلومات الورقة».'),
-    ],
-  ];
+      _pick<(int?, String)>(
+        'لون النص',
+        now.color == null
+            ? same
+            : (
+                now.color,
+                inks.where((i) => i.$1 == now.color).firstOrNull?.$2 ??
+                    _inkName(now.color),
+              ),
+        [same, ...inks],
+        (ink) => ink.$2,
+        (v) => zone().color = v.$1,
+      ),
+      _flag('غامق', now.bold ?? bold, (v) => zone().bold = v, note: note),
+    ];
+  }
 
   List<Widget> _footer() => [
     _field('اسم المدرّس', _paper.teacher, 'teacher', (v) => _paper.teacher = v),
@@ -418,6 +466,8 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
       (v) => _style.pageNumbers = v,
       note: 'تظهر إن زادت الورقة على صفحة',
     ),
+    const _Head('خط التذييل'),
+    ..._zoneFont(() => _style.footerFont, bold: true),
   ];
 
   List<Widget> _advanced() {
@@ -560,17 +610,29 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
   });
 }
 
-class _Note extends StatelessWidget {
-  const _Note(this.text);
+/// عنوان مجموعة داخل القسم.
+class _Head extends StatelessWidget {
+  const _Head(this.text);
 
   final String text;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-    child: Text(
-      text,
-      style: TextStyle(fontSize: 13, height: 1.7, color: AppColors.muted),
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Divider(height: 1, color: AppColors.line),
+        const SizedBox(height: 16),
+        Text(
+          text,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: accentOf(context),
+          ),
+        ),
+      ],
     ),
   );
 }

@@ -65,7 +65,7 @@ class _PaperScreenState extends State<PaperScreen> {
         SubjectTheme(subject: _editor.paper.subject, child: child),
   );
 
-  void _openInfo([PaperSection open = PaperSection.info]) =>
+  void _openInfo([PaperSection open = PaperSection.header]) =>
       Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => _themed(
@@ -150,7 +150,7 @@ class _PaperScreenState extends State<PaperScreen> {
                           child: paperStyle
                               ? PaperCanvas(
                                   editor: _editor,
-                                  onInfo: () => _openInfo(PaperSection.header),
+                                  onInfo: _openInfo,
                                   onFooter: () =>
                                       _openInfo(PaperSection.footer),
                                   onMarks: _editMarks,

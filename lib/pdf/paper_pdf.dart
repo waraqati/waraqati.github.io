@@ -254,6 +254,25 @@ class _PaperBuilder {
       ? PdfColors.black
       : PdfColor.fromInt(0xFF000000 | style.color!);
 
+  /// تخطيط الترويسة أو التذييل بخطه ولونه، وما لم يُحدد فمن خط الأسئلة.
+  TextLayout _zone(ZoneFont zone) => TextLayout(
+    layout.fonts,
+    rtl: _rtl,
+    scale: layout.scale,
+    font: zone.font,
+    color: zone.color == null
+        ? layout.color
+        : PdfColor.fromInt(0xFF000000 | zone.color!),
+  );
+
+  late final TextLayout _headerLayout = _zone(_style.headerFont);
+  late final TextLayout _footerLayout = _zone(_style.footerFont);
+  late final double _footerSize = _style.footerFont.size ?? size;
+  late final TextSpec _footerStrong = TextSpec(
+    _footerSize,
+    bold: _style.footerFont.bold ?? true,
+  );
+
   final Map<String, PdfImage> images;
   final bool draft;
 
@@ -339,7 +358,7 @@ class _PaperBuilder {
     }
     final footer = [
       if (_style.footerText.trim().isNotEmpty)
-        ..._centered(_style.footerText, strong),
+        ..._centered(_style.footerText, _footerStrong, _footerLayout),
       // التواقيع فيها اسم المدرس، فلا يُكرر.
       if (!_style.signatures) ..._teacher(),
     ];
@@ -365,8 +384,8 @@ class _PaperBuilder {
       ..strokePath();
   });
 
-  List<_Band> _centered(String text, TextSpec spec) => [
-    for (final line in layout.lines(text, spec, _width))
+  List<_Band> _centered(String text, TextSpec spec, TextLayout zone) => [
+    for (final line in zone.lines(text, spec, _width))
       _Band(
         line.height,
         (canvas, top) => _text(canvas, line, (_width - line.width) / 2, top),
@@ -375,7 +394,13 @@ class _PaperBuilder {
 
   List<_Band> _basmala() => _centered(
     'بسم الله الرحمن الرحيم',
-    TextSpec(math.min(size + 1, 16), bold: true),
+    TextSpec(
+      _style.headerFont.size == null
+          ? math.min(size + 1, 16)
+          : _style.headerFont.size! + 1,
+      bold: true,
+    ),
+    _headerLayout,
   );
 
   /// «مدرّس المادة: الاسم» في نهاية السطر (يسار الورقة العربية).
@@ -384,7 +409,11 @@ class _PaperBuilder {
     if (name.isEmpty) return const [];
     final label = labels.english ? 'Subject teacher' : 'مدرّس المادة';
     return [
-      for (final line in layout.lines('$label: $name', strong, _width))
+      for (final line in _footerLayout.lines(
+        '$label: $name',
+        _footerStrong,
+        _width,
+      ))
         _Band(
           line.height,
           (canvas, top) => _text(canvas, line, _width - line.width, top),
@@ -393,16 +422,20 @@ class _PaperBuilder {
   }
 
   List<_Band> _signatures() {
-    final teacher = layout.line(
-      labels.english ? 'Subject teacher' : 'مدرّس المادة',
-      strong,
+    final names = TextSpec(
+      _footerSize,
+      bold: _style.footerFont.bold ?? _style.boldAll,
     );
-    final head = layout.line(
+    final teacher = _footerLayout.line(
+      labels.english ? 'Subject teacher' : 'مدرّس المادة',
+      _footerStrong,
+    );
+    final head = _footerLayout.line(
       labels.english ? 'School principal' : 'مدير المدرسة',
-      strong,
+      _footerStrong,
     );
     TextLine? named(String name) =>
-        name.trim().isEmpty ? null : layout.line(name, body);
+        name.trim().isEmpty ? null : _footerLayout.line(name, names);
     final name = named(paper.teacher);
     final principal = named(_style.principal);
     void centre(PdfGraphics canvas, TextLine line, double at, double top) =>
@@ -411,11 +444,11 @@ class _PaperBuilder {
     const last = _width * 0.8;
     return [
       _gap(1.4),
-      _Band(strong.lineHeight, (canvas, top) {
+      _Band(_footerStrong.lineHeight, (canvas, top) {
         centre(canvas, teacher, first, top);
         centre(canvas, head, last, top);
       }),
-      _Band(size * 2.4, (canvas, top) {
+      _Band(_footerSize * 2.4, (canvas, top) {
         if (name != null) centre(canvas, name, first, top);
         if (principal != null) centre(canvas, principal, last, top);
       }),
@@ -425,8 +458,15 @@ class _PaperBuilder {
   // ---- الترويسة ----
 
   List<_Band> _header() {
-    final small = TextSpec(math.min(size, 13));
-    final title = TextSpec(math.min(size + 3, 18), bold: true);
+    final own = _style.headerFont.size;
+    final small = TextSpec(
+      own ?? math.min(size, 13),
+      bold: _style.headerFont.bold ?? _style.boldAll,
+    );
+    final title = TextSpec(
+      own == null ? math.min(size + 3, 18) : own + 3,
+      bold: true,
+    );
     String field(String ar, String en, String value) => ar.isEmpty
         ? value.trim()
         : '${labels.english ? en : ar}: ${value.trim()}';
@@ -435,7 +475,7 @@ class _PaperBuilder {
     List<TextLine> column(List<(String, String, String)> rows) => [
       for (final (ar, en, value) in rows)
         if (value.trim().isNotEmpty)
-          ...layout.lines(field(ar, en, value), small, side),
+          ..._headerLayout.lines(field(ar, en, value), small, side),
     ];
     final first = column([
       ('', '', _style.authority),
@@ -453,7 +493,7 @@ class _PaperBuilder {
       ('الزمن', 'Time', paper.duration),
       if (total > 0) ('الدرجة', 'Marks', _digits(formatNumber(total))),
     ]);
-    final middle = layout.lines(
+    final middle = _headerLayout.lines(
       paper.heading.trim().isEmpty ? labels.kind(paper.kind) : paper.heading,
       title,
       _width * 0.32,
@@ -463,7 +503,7 @@ class _PaperBuilder {
     // رمز النموذج داخل مربع تحت العنوان، ليُميَّز من بعيد عند التوزيع.
     final form = paper.form.isEmpty
         ? null
-        : layout.line(paper.form, TextSpec(title.size + 2, bold: true));
+        : _headerLayout.line(paper.form, TextSpec(title.size + 2, bold: true));
     final box = form == null ? 0.0 : form.height;
     final middleHeight = height(middle) + (form == null ? 0 : box + 3);
     final tallest = [
@@ -487,9 +527,9 @@ class _PaperBuilder {
     }
 
     final names = [
-      layout.line(labels.english ? 'Name:' : 'الاسم:', small),
-      layout.line(labels.english ? 'Section:' : 'الشعبة:', small),
-      layout.line(labels.english ? 'Date:' : 'التاريخ:', small),
+      _headerLayout.line(labels.english ? 'Name:' : 'الاسم:', small),
+      _headerLayout.line(labels.english ? 'Section:' : 'الشعبة:', small),
+      _headerLayout.line(labels.english ? 'Date:' : 'التاريخ:', small),
     ];
     return [
       _Band(tallest, (canvas, top) {
@@ -528,7 +568,11 @@ class _PaperBuilder {
           ..strokePath();
       }),
       if (MarkScheme.neededQuestions(paper, all: draft) case final count?)
-        ..._centered(_digits(labels.answerQuestions(count)), strong),
+        ..._centered(
+          _digits(labels.answerQuestions(count)),
+          TextSpec(own ?? size, bold: true),
+          _headerLayout,
+        ),
     ];
   }
 
