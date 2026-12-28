@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:waraqati/screens/cloud_sheet.dart';
 import 'package:waraqati/screens/email_sheet.dart';
 import 'package:waraqati/state/subscriber.dart';
 import 'package:waraqati/state/subscriber_sync.dart';
@@ -79,6 +80,10 @@ void main() {
     final broken = MockClient((_) => throw http.ClientException('offline'));
     expect(await sendSubscriber('ali@gmail.com', client: broken), isFalse);
   });
+
+  // هنا طريق كتابة الإيميل، وزر Google له اختباره.
+  setUp(() => googleDoorForTest = false);
+  tearDown(() => googleDoorForTest = null);
 
   Future<(SharedPreferences, List<bool>)> pump(WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});

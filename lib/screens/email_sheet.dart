@@ -63,7 +63,8 @@ class _EmailSheetState extends State<_EmailSheet> {
   void initState() {
     super.initState();
     // أندرويد يعرض حسابات الجهاز مباشرة، فلا يكتب المدرس شيئاً.
-    if (_android && _text.text.isEmpty) unawaited(_choose());
+    // مع زر Google لا داعي لنافذتين.
+    if (_android && !_google && _text.text.isEmpty) unawaited(_choose());
   }
 
   @override
