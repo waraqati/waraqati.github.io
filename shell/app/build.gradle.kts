@@ -19,8 +19,8 @@ android {
         applicationId = "com.waraqati.exams"
         minSdk = 24
         targetSdk = 36
-        versionCode = 101
-        versionName = "3.0.1"
+        versionCode = 102
+        versionName = "3.0.2"
     }
 
     compileOptions {
@@ -41,9 +41,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // بلا ضغط للشفرة: ما نفحصه هنا هو نفسه ما يصل إلى الهاتف.
+            isMinifyEnabled = false
             signingConfig = signingConfigs.getByName(if (keyFile.exists()) "release" else "debug")
         }
     }

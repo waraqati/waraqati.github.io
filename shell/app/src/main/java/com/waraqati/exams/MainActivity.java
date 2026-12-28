@@ -30,7 +30,7 @@ public class MainActivity extends LauncherActivity {
     };
 
     /** أكبر رابط آمن بين تطبيقين. */
-    private static final int LARGEST = 200_000;
+    private static final int LARGEST = 100_000;
 
     /** نعيد التسليم مرات، فقد يفشل أول فتح بلا إنترنت. */
     private static final int TIMES = 6;
@@ -39,7 +39,7 @@ public class MainActivity extends LauncherActivity {
     protected Uri getLaunchingUrl() {
         Uri url = super.getLaunchingUrl();
         if (url.getFragment() != null) return url;
-        SharedPreferences shell = getSharedPreferences("shell", MODE_PRIVATE);
+        SharedPreferences shell = getSharedPreferences("shell2", MODE_PRIVATE);
         int sent = shell.getInt("sent", 0);
         if (sent >= TIMES) return url;
         String papers = oldPapers();

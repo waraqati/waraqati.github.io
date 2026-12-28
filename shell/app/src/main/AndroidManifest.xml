@@ -56,5 +56,19 @@
                     android:scheme="https" />
             </intent-filter>
         </activity>
+
+        <!-- المكتبة تفعّل هذه الشاشة عند كل فتح، وأندرويد يغلق التطبيق إن لم تُسجَّل. -->
+        <activity
+            android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
+            android:exported="false">
+            <meta-data
+                android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL"
+                android:value="https://waraqati.github.io/" />
+        </activity>
+
+        <!-- ترجع إلى ورقتي المفتوحة بدل فتح نسخة ثانية. -->
+        <activity
+            android:name="com.google.androidbrowserhelper.trusted.FocusActivity"
+            android:exported="false" />
     </application>
 </manifest>
