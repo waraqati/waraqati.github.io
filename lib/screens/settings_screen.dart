@@ -16,6 +16,7 @@ import 'about_screen.dart';
 import 'appearance_screen.dart';
 import 'cloud_sheet.dart';
 import 'email_sheet.dart';
+import 'support_sheet.dart';
 import 'owner_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -141,6 +142,20 @@ class SettingsScreen extends StatelessWidget {
                       ),
                       const Divider(),
                     ],
+                    ListTile(
+                      minTileHeight: 64,
+                      leading: Icon(
+                        Icons.support_agent,
+                        color: AppColors.primary,
+                      ),
+                      title: const Text('التواصل مع الدعم'),
+                      subtitle: Text(
+                        'واتساب أو اتصال أو إيميل',
+                        style: TextStyle(color: AppColors.muted),
+                      ),
+                      onTap: () => showSupportSheet(context),
+                    ),
+                    const Divider(),
                     ListTile(
                       minTileHeight: 64,
                       leading: Icon(
