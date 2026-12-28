@@ -209,6 +209,14 @@ class _PaperCanvasState extends State<PaperCanvas> with WidgetsBindingObserver {
       unawaited(showImageSheet(context, _editor, item));
       return;
     }
+    if (PaperSpot.itemOfTable(id) case final item?) {
+      final owner = PaperTarget.find(_editor, item);
+      if (owner == null) return;
+      setState(() => _target = null);
+      if (owner.question != _editor.index) _editor.show(owner.question);
+      unawaited(addTable(context, _editor, itemId: item));
+      return;
+    }
     final target = PaperTarget.find(_editor, id);
     if (target == null) return;
     setState(() => _open(id));
@@ -439,6 +447,7 @@ class _PaperCanvasState extends State<PaperCanvas> with WidgetsBindingObserver {
     if (id == PaperSpot.header) return say('ترويسة الورقة', 'Paper header');
     if (id == PaperSpot.footer) return say('تذييل الورقة', 'Paper footer');
     if (PaperSpot.itemOfImage(id) != null) return say('صورة', 'Image');
+    if (PaperSpot.itemOfTable(id) != null) return say('جدول', 'Table');
     final target = PaperTarget.find(_editor, id);
     return target == null
         ? ''

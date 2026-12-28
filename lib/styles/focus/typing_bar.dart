@@ -373,6 +373,12 @@ class _TypingBarState extends State<TypingBar> {
           say('شكل', 'Shape'),
           () => addShape(context, _editor, itemId: id),
         ),
+      if (branch.type.allowsImage)
+        action(
+          Icons.table_chart_outlined,
+          say('جدول', 'Table'),
+          () => addTable(context, _editor, itemId: id),
+        ),
       action(
         Icons.delete_outline,
         say(

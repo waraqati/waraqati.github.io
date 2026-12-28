@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../math/equations.dart';
 import '../models/exam.dart';
+import '../models/exam_table.dart';
 import '../models/mark_scheme.dart';
 import '../models/rich_text.dart';
 import 'papers_store.dart';
@@ -299,6 +300,38 @@ class PaperEditor extends ChangeNotifier {
   });
 
   // ---- الفروع ----
+
+  /// جدول داخل الفقرة [itemId]، أو آخر فقرة تقبله. null يحذفه.
+  void setTable(String? itemId, ExamTable? table) => edit(() {
+    final own = itemId == null ? null : item(itemId);
+    if (own != null) {
+      own.table = table;
+      return;
+    }
+    final last = question.branches.last;
+    if (!last.type.allowsImage) {
+      question.branches.add(Branch(items: [Question(table: table)]));
+    } else if (last.items.last.table == null) {
+      last.items.last.table = table;
+    } else {
+      last.items.add(Question(table: table));
+    }
+  });
+
+  /// جدول فرعاً مستقلاً بدرجته.
+  void insertTableBranch(ExamTable table) => edit(() {
+    final last = question.branches.last;
+    final target = last.isBlank ? last : Branch();
+    if (!identical(target, last)) question.branches.add(target);
+    target
+      ..type = BranchType.table
+      ..optionCount = table.columns
+      ..headerRow = table.headerRow
+      ..items = [
+        for (final row in table.cells)
+          Question(text: row.first, options: row.sublist(1)),
+      ];
+  });
 
   /// إن كان آخر فرع فارغاً يتحوّل نوعه، وإلا يُضاف فرع جديد.
   void insertBranch(BranchType type) {

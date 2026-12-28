@@ -189,7 +189,9 @@ class _InsertBar extends StatelessWidget {
           (equation, Icons.functions, say('معادلة رياضية', 'Equation')),
       ]),
     );
-    if (value is BranchType) {
+    if (value == BranchType.table && context.mounted) {
+      await addTable(context, editor);
+    } else if (value is BranchType) {
       editor.insertBranch(value);
     } else if (value == image && context.mounted) {
       await addImage(context, editor);

@@ -8,6 +8,7 @@ import '../../images/paper_images.dart';
 import '../../images/stored_image.dart';
 import '../../models/exam.dart';
 import '../../screens/shape_screen.dart';
+import '../../screens/table_screen.dart';
 import '../../shapes/shape_painter.dart';
 import '../../shapes/geo_shape.dart';
 import '../../state/paper_editor.dart';
@@ -73,6 +74,32 @@ Future<void> addImage(
         ),
       );
     }
+  }
+}
+
+/// جدول جديد لآخر فقرة، أو جدول الفقرة [itemId].
+Future<void> addTable(
+  BuildContext context,
+  PaperEditor editor, {
+  String? itemId,
+}) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  final choice = await Navigator.of(context).push(
+    MaterialPageRoute<TableChoice>(
+      builder: (_) => Theme(
+        data: Theme.of(context),
+        child: TableScreen(
+          initial: itemId == null ? null : editor.item(itemId)?.table,
+          askPlace: itemId == null,
+        ),
+      ),
+    ),
+  );
+  if (choice == null) return;
+  if (choice.separate) {
+    editor.insertTableBranch(choice.table!);
+  } else {
+    editor.setTable(itemId, choice.table);
   }
 }
 

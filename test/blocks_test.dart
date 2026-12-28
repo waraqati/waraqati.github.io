@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -9,6 +10,7 @@ import 'package:waraqati/app/app.dart';
 import 'package:waraqati/images/image_files.dart';
 import 'package:waraqati/images/paper_images.dart';
 import 'package:waraqati/models/exam.dart';
+import 'package:waraqati/models/exam_table.dart';
 import 'package:waraqati/models/subject.dart';
 import 'package:waraqati/pdf/paper_pdf.dart';
 import 'package:waraqati/pdf/pdf_fonts.dart';
@@ -360,6 +362,46 @@ void main() {
     expect(find.textContaining('حُفظت في أوراقي'), findsOneWidget);
   });
 
+  test('جدول داخل السؤال: يُحفظ ويُطبع وينقسم على الصفحات', () async {
+    final table = ExamTable.empty(rows: 20, columns: 4)
+      ..cells[0][0] = 'المادة'
+      ..cells[19][3] = 'الأخيرة'
+      ..headerRow = false;
+    final back = ExamTable.fromJson(jsonDecode(jsonEncode(table.toJson())))!;
+    expect(back.toJson(), table.toJson());
+    expect(ExamTable.fromJson({'cells': <Object>[]}), isNull);
+    back.resize(rows: 2, columns: 3);
+    expect(back.cells, [
+      ['المادة', '', ''],
+      ['', '', ''],
+    ]);
+
+    final one = Question(text: 'من الجدول احسب المعدل', table: table);
+    expect(Question(table: table).isBlank, isFalse);
+    final paper = ExamDraft(
+      title: 't',
+      subject: Subject.math,
+      kind: PaperKind.monthly,
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+      onePage: false,
+      questions: [
+        for (var i = 0; i < 3; i++)
+          ExamQuestion(
+            branches: [
+              Branch(items: [one]),
+            ],
+          ),
+      ],
+    );
+    final pdf = await buildPaperPdf(paper, await PdfFontFiles.forPaper(paper));
+    expect(pdf.spots.map((s) => s.page).toSet().length, greaterThan(1));
+    for (final spot in pdf.spots) {
+      expect(spot.area.bottom, lessThanOrEqualTo(1), reason: spot.id);
+    }
+    expect(pdf.spots.map((s) => s.id), contains(PaperSpot.table(one)));
+  });
+
   testWidgets('الواجهة: مطابقة وجدول وصورة', (tester) async {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
@@ -403,6 +445,10 @@ void main() {
     expect(saved().single.items.first.options, ['نيوتن']);
 
     await more('جدول');
+    await tester.tap(find.text('فرع مستقل'));
+    await tester.pump();
+    await tester.tap(find.text('إدراج'));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     final cells = find.descendant(
       of: find.byType(Table),

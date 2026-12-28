@@ -3,6 +3,7 @@ import '../app/ui_lang.dart';
 import 'dart:math';
 
 import '../shapes/geo_shape.dart';
+import 'exam_table.dart';
 import 'print_style.dart';
 import 'subject.dart';
 
@@ -153,6 +154,7 @@ class Question {
     this.text = '',
     List<String>? options,
     this.image,
+    this.table,
     this.answerLines,
   }) : id = id ?? newId(),
        options = options ?? [];
@@ -162,6 +164,7 @@ class Question {
     text: _text(json['text']),
     options: _list(json['options']).whereType<String>().toList(),
     image: ExamImage.fromJson(json['image']),
+    table: ExamTable.fromJson(json['table']),
     answerLines: _number(json['answerLines'])
         ?.round()
         .clamp(0, Branch.maxAnswerLines),
@@ -172,12 +175,16 @@ class Question {
   List<String> options;
   ExamImage? image;
 
+  /// جدول تحت نص الفقرة، غير الفرع الذي هو جدول كله.
+  ExamTable? table;
+
   /// أسطر الإجابة لهذه الفقرة، أو null لتأخذ عدد فرعها.
   int? answerLines;
 
   bool get isBlank =>
       text.trim().isEmpty &&
       image == null &&
+      table == null &&
       options.every((o) => o.trim().isEmpty);
 
   Map<String, dynamic> toJson() => {
@@ -185,6 +192,7 @@ class Question {
     'text': text,
     if (options.isNotEmpty) 'options': options,
     'image': ?image?.toJson(),
+    'table': ?table?.toJson(),
     'answerLines': ?answerLines,
   };
 }

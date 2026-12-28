@@ -5,6 +5,7 @@ import '../../app/theme.dart';
 import '../../images/stored_image.dart';
 import '../../models/exam.dart';
 import '../../models/exam_labels.dart';
+import '../../screens/table_screen.dart';
 import '../../state/paper_editor.dart';
 import '../../widgets/bound_field.dart';
 import '../../widgets/rich_label.dart';
@@ -378,6 +379,18 @@ class _ItemView extends StatelessWidget {
                         onTap: () => showImageSheet(context, editor, item.id),
                         child: StoredImage(image, maxHeight: 130),
                       ),
+                    ),
+                  ),
+                ),
+              if (item.table case final table? when type.allowsImage)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 8),
+                  child: Tooltip(
+                    message: say('تعديل الجدول', 'Edit table'),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => addTable(context, editor, itemId: item.id),
+                      child: TablePreview(table),
                     ),
                   ),
                 ),

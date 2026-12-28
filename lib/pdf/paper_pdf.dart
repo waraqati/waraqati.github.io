@@ -50,6 +50,12 @@ class PaperSpot {
   static String option(Question item, int i) => '${item.id}.option$i';
   static String image(Question item) => '${item.id}$_image';
   static const String _image = '.image';
+  static String table(Question item) => '${item.id}$_table';
+  static const String _table = '.table';
+
+  /// معرّف الفقرة صاحبة الجدول، أو null لغير الجداول.
+  static String? itemOfTable(String id) =>
+      id.endsWith(_table) ? id.substring(0, id.length - _table.length) : null;
 
   /// معرّف الفقرة صاحبة الصورة، أو null لغير الصور.
   static String? itemOfImage(String id) =>
@@ -784,7 +790,7 @@ class _PaperBuilder {
       if (identical(item, skipItem)) {
         // طُبع نصه في عنوان السؤال.
       } else if (text.isEmpty && options.isEmpty) {
-        if (image == null) continue;
+        if (image == null && item.table == null) continue;
       } else {
         final firstWithLetter = letterOnItem && number == 0;
         bands.addAll(
@@ -842,6 +848,17 @@ class _PaperBuilder {
         ];
       } else if (image != null) {
         bands.add(_imageBand(item, image));
+      }
+      if (item.table case final table?) {
+        bands
+          ..add(_gap(0.3))
+          ..addAll(
+            _grid(
+              table.cells,
+              headerRow: table.headerRow,
+              spot: (_, _) => PaperSpot.table(item),
+            ).expand((row) => row),
+          );
       }
       if (branch.linesOf(item) case final count when count > 0) {
         for (var i = 0; i < count; i++) {
@@ -1033,9 +1050,7 @@ class _PaperBuilder {
     return groups;
   }
 
-  /// عرض كل عمود بقدر أطول ما فيه، ضمن حدود معقولة.
   List<List<_Band>> _table(Branch branch) {
-    const pad = 5.0;
     final columns = branch.optionCount;
     String cell(Question item, int c) => c == 0
         ? item.text.trim()
@@ -1046,7 +1061,28 @@ class _PaperBuilder {
         [for (var c = 0; c < columns; c++) cell(item, c)],
     ];
     if (branch.items.every((q) => q.isBlank) && !draft) return const [];
-    TextSpec spec(int row) => row == 0 && branch.headerRow ? strong : body;
+    return _grid(
+      rows,
+      headerRow: branch.headerRow,
+      spot: (r, c) => c == 0
+          ? branch.items[r].id
+          : PaperSpot.option(branch.items[r], c - 1),
+    );
+  }
+
+  /// صفوف جدول، كل صف مجموعة لا تنقسم. عرض كل عمود بقدر أطول ما فيه،
+  /// ضمن حدود معقولة. [spot] معرّف كل خانة عند اللمس.
+  List<List<_Band>> _grid(
+    List<List<String>> cells, {
+    required bool headerRow,
+    required String Function(int row, int column) spot,
+  }) {
+    const pad = 5.0;
+    final columns = cells.first.length;
+    final rows = [
+      for (final row in cells) [for (final cell in row) cell.trim()],
+    ];
+    TextSpec spec(int row) => row == 0 && headerRow ? strong : body;
     final natural = [
       for (var c = 0; c < columns; c++)
         [
@@ -1079,7 +1115,7 @@ class _PaperBuilder {
             return _Band(
               height,
               (canvas, top) {
-                if (r == 0 && branch.headerRow) {
+                if (r == 0 && headerRow) {
                   canvas
                     ..setFillColor(const PdfColor(0.93, 0.93, 0.94))
                     ..drawRect(_margin, top - height, _width, height)
@@ -1109,13 +1145,7 @@ class _PaperBuilder {
               },
               [
                 for (var c = 0; c < columns; c++)
-                  (
-                    c == 0
-                        ? branch.items[r].id
-                        : PaperSpot.option(branch.items[r], c - 1),
-                    _left(starts[c], widths[c]),
-                    widths[c],
-                  ),
+                  (spot(r, c), _left(starts[c], widths[c]), widths[c]),
               ],
             );
           }(),
