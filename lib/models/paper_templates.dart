@@ -31,7 +31,7 @@ class PaperTemplate {
 ExamDraft _paper({
   Subject subject = Subject.general,
   PaperKind kind = PaperKind.monthly,
-  required double total,
+  double? total,
   int? required,
   PrintStyle? style,
   String duration = '',
@@ -355,6 +355,91 @@ final List<PaperTemplate> paperTemplates = [
               ..items.addAll(_blank(2)),
           ],
         ),
+      ],
+    ),
+  ),
+  PaperTemplate(
+    id: 'islamic',
+    name: 'تربية إسلامية',
+    note: 'آيات ومعانيها، وحديث للحفظ، وتعليل، وفراغات',
+    subjects: const [Subject.islamic],
+    build: () => _paper(
+      subject: Subject.islamic,
+      total: 100,
+      questions: [
+        ExamQuestion(
+          marks: 30,
+          title: 'اقرأ الآيات الكريمة الآتية ثم أجب عما يليها',
+          branches: [
+            _branch(BranchType.passage, 1, prompt: '-', marks: 0),
+            _branch(BranchType.explain, 4, prompt: 'اكتب معاني الكلمات'),
+            _branch(
+              BranchType.explain,
+              2,
+              prompt: 'اذكر اثنين مما ترشد إليه الآيات',
+            ),
+          ],
+        ),
+        ExamQuestion(
+          marks: 20,
+          branches: [
+            Branch(
+              answerLines: 3,
+              items: [Question(text: 'اكتب حديثاً نبوياً شريفاً عن: ')],
+            ),
+          ],
+        ),
+        ExamQuestion(
+          marks: 30,
+          answer: 3,
+          branches: [_branch(BranchType.explain, 4)],
+        ),
+        ExamQuestion(marks: 20, branches: [_branch(BranchType.fillBlank, 5)]),
+      ],
+    ),
+  ),
+  PaperTemplate(
+    id: 'primary',
+    name: 'ابتدائية بخط كبير',
+    note: 'خط 20 وأسئلة قصيرة: صح وخطأ وفراغات، والحل على الورقة',
+    look: true,
+    build: () => _paper(
+      total: 10,
+      fontSize: 20,
+      style: PrintStyle(
+        font: PrintFont.naskh,
+        border: true,
+        headerLook: HeaderLook.strip,
+        scoreLook: ScoreLook.ovals,
+        frameColor: 0x2E75B6,
+        minFontSize: 14,
+        pageNumbers: false,
+      ),
+      questions: [
+        ExamQuestion(marks: 3, branches: [_branch(BranchType.trueFalse, 3)]),
+        ExamQuestion(marks: 4, branches: [_branch(BranchType.fillBlank, 4)]),
+        ExamQuestion(
+          marks: 3,
+          branches: [_branch(BranchType.explain, 1, lines: 2, prompt: 'أجب')],
+        ),
+      ],
+    ),
+  ),
+  PaperTemplate(
+    id: 'review',
+    name: 'ورقة مراجعة',
+    note: 'تعاريف وتعليلات واختيار ومسائل، بلا درجات ولا سطر اسم',
+    look: true,
+    build: () => _paper(
+      kind: PaperKind.review,
+      style: PrintStyle(studentLine: false),
+      questions: [
+        ExamQuestion(
+          branches: [_branch(BranchType.explain, 6, prompt: 'عرّف ما يأتي')],
+        ),
+        ExamQuestion(branches: [_branch(BranchType.explain, 6)]),
+        ExamQuestion(branches: [_branch(BranchType.choice, 5)]),
+        ExamQuestion(branches: [_branch(BranchType.problem, 3)]),
       ],
     ),
   ),

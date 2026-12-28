@@ -611,10 +611,11 @@ class _PaperBuilder {
     TextLine? line(String text, [TextSpec? spec]) => text.trim().isEmpty
         ? null
         : _headerLayout.line(text, spec ?? strongSmall);
-    // المادة تُذكر مع العنوان، إلا في الإنكليزي فاللغة تدل عليها.
+    // المادة تُذكر مع العنوان، إلا العامة والإنكليزي فاللغة تدل عليه.
     final heading = paper.heading.trim().isNotEmpty
         ? paper.heading.trim()
-        : english && paper.subject == Subject.english
+        : paper.subject == Subject.general ||
+              english && paper.subject == Subject.english
         ? labels.kind(paper.kind)
         : '${labels.kind(paper.kind)}${english ? ', ' : '، '}'
               '${labels.subject(paper.subject)}';
