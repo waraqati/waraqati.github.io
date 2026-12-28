@@ -155,7 +155,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
       await action(pdf.bytes);
     } on Object catch (error) {
       debugPrint('output failed: $error');
-      if (mounted)
+      if (mounted) {
         notify(
           context,
           say(
@@ -163,6 +163,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
             'This could not be completed on this device',
           ),
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

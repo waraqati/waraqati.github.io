@@ -62,8 +62,9 @@ class Subscriber extends ChangeNotifier {
   /// null إن كان مقبولاً، وإلا ما يُقال للمدرس.
   static String? problem(String value) {
     final email = clean(value);
-    if (email.isEmpty)
+    if (email.isEmpty) {
       return say('اكتب إيميلك للمتابعة', 'Type your email to continue');
+    }
     final valid = RegExp(
       r"^[a-z0-9.!#$%&'*+=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$",
     ).hasMatch(email);
