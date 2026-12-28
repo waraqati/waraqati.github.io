@@ -122,22 +122,25 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ),
                     const Divider(),
-                    ListTile(
-                      minTileHeight: 64,
-                      leading: Icon(
-                        Icons.alternate_email,
-                        color: AppColors.primary,
+                    // مع دخول Google يكفي سطر الحساب في الأعلى.
+                    if (!cloudAvailable) ...[
+                      ListTile(
+                        minTileHeight: 64,
+                        leading: Icon(
+                          Icons.alternate_email,
+                          color: AppColors.primary,
+                        ),
+                        title: const Text('إيميلك'),
+                        subtitle: Text(
+                          context.watch<Subscriber>().known
+                              ? context.watch<Subscriber>().email
+                              : 'يُطلب عند أول طباعة أو تنزيل',
+                          style: TextStyle(color: AppColors.muted),
+                        ),
+                        onTap: () => askEmail(context, action: 'حفظ'),
                       ),
-                      title: const Text('إيميلك'),
-                      subtitle: Text(
-                        context.watch<Subscriber>().known
-                            ? context.watch<Subscriber>().email
-                            : 'يُطلب عند أول طباعة أو تنزيل',
-                        style: TextStyle(color: AppColors.muted),
-                      ),
-                      onTap: () => askEmail(context, action: 'حفظ'),
-                    ),
-                    const Divider(),
+                      const Divider(),
+                    ],
                     ListTile(
                       minTileHeight: 64,
                       leading: Icon(

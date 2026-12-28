@@ -15,10 +15,18 @@ import 'cloud_sheet.dart';
 /// الحساب الذي يختاره المدرس، بلا أي صلاحية.
 const MethodChannel _accounts = MethodChannel('waraqati/accounts');
 
-/// يكمل فوراً إن كان الإيميل معروفاً، وإلا يطلبه. false عند الإغلاق.
+/// يكمل فوراً إن كان المدرس داخلاً بحسابه، وإلا يطلب الدخول. false عند الإغلاق.
+///
+/// حيث يعمل دخول Google لا يكفي إيميل مكتوب، فقد يكون غير صحيح. الكتابة
+/// تبقى لجهاز لا يعمل فيه الدخول، كي لا تتوقف طباعة أحد.
 Future<bool> ensureEmail(BuildContext context) async {
   final subscriber = context.read<Subscriber>();
-  if (subscriber.known) {
+  if (cloudAvailable) {
+    if (context.read<Cloud>().signedIn) {
+      unawaited(subscriber.sync());
+      return true;
+    }
+  } else if (subscriber.known) {
     unawaited(subscriber.sync());
     return true;
   }
@@ -48,13 +56,20 @@ class _EmailSheet extends StatefulWidget {
 }
 
 class _EmailSheetState extends State<_EmailSheet> {
-  late final TextEditingController _text = TextEditingController(
-    text: context.read<Subscriber>().email,
-  );
+  final TextEditingController _text = TextEditingController();
   final FocusNode _focus = FocusNode();
   String? _problem;
 
   late final bool _google = cloudAvailable && !context.read<Cloud>().signedIn;
+
+  /// تعذّر الدخول، فتظهر الكتابة بديلاً.
+  bool _trouble = false;
+
+  /// دخل للتو. في الموقع تلزم ضغطة جديدة، فالمتصفح يمنع الطباعة والمشاركة
+  /// إن لم تأتيا من ضغطة مباشرة.
+  bool _entered = false;
+
+  bool get _typing => !_google || _trouble;
 
   static bool get _android =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -62,6 +77,8 @@ class _EmailSheetState extends State<_EmailSheet> {
   @override
   void initState() {
     super.initState();
+    // هنا لا عند أول استعمال، فقد يكون أول استعمال هو الإغلاق.
+    _text.text = context.read<Subscriber>().email;
     // أندرويد يعرض حسابات الجهاز مباشرة، فلا يكتب المدرس شيئاً.
     // مع زر Google لا داعي لنافذتين.
     if (_android && !_google && _text.text.isEmpty) unawaited(_choose());
@@ -115,79 +132,99 @@ class _EmailSheetState extends State<_EmailSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            say('إيميلك', 'Your email'),
+            _entered
+                ? say('تم الدخول', 'Signed in')
+                : _google
+                ? say('ادخل بحسابك للمتابعة', 'Sign in to continue')
+                : say('إيميلك', 'Your email'),
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 6),
           Text(
-            say(
-              'نطلبه مرة واحدة على هذا الجهاز، بلا كلمة سر. يصل إيميلك إلى '
-                  'صاحب التطبيق لمعرفة عدد المشتركين فقط.',
-              'Asked once on this device, no password. Your email reaches the app owner only to count subscribers.',
-            ),
+            _entered
+                ? context.watch<Cloud>().email
+                : _google
+                ? say(
+                    'مرة واحدة على هذا الجهاز، قبل الطباعة أو التنزيل أو '
+                        'المشاركة. $cloudNote',
+                    'Once on this device, before printing, saving or sharing. $cloudNote',
+                  )
+                : say(
+                    'نطلبه مرة واحدة على هذا الجهاز، بلا كلمة سر. يصل إيميلك إلى '
+                        'صاحب التطبيق لمعرفة عدد المشتركين فقط.',
+                    'Asked once on this device, no password. Your email reaches the app owner only to count subscribers.',
+                  ),
             style: TextStyle(fontSize: 14, height: 1.7, color: AppColors.muted),
           ),
           const SizedBox(height: 16),
-          if (_google) ...[
-            GoogleButton(onDone: () => Navigator.of(context).pop(true)),
-            const SizedBox(height: 8),
+          if (_entered)
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(widget.action),
+            )
+          else if (_google)
+            GoogleButton(
+              onDone: () => kIsWeb
+                  ? setState(() => _entered = true)
+                  : Navigator.of(context).pop(true),
+              onTrouble: () => setState(() => _trouble = true),
+            ),
+          if (_google && _trouble && !_entered) ...[
+            const SizedBox(height: 18),
             Text(
               say(
-                'بلا كتابة، وتُحفظ أوراقك في حسابك أيضاً. $cloudNote',
-                'No typing, and your papers are saved too. $cloudNote',
-              ),
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.6,
-                color: AppColors.muted,
+                'أو اكتب إيميلك وأكمل هذه المرة',
+                'Or type your email to continue this time',
               ),
             ),
-            const SizedBox(height: 18),
-            Text(say('أو اكتب إيميلك فقط', 'Or just type your email')),
             const SizedBox(height: 14),
           ],
-          TextField(
-            controller: _text,
-            focusNode: _focus,
-            selectAllOnFocus: false,
-            onEditingComplete: () {},
-            autofocus: !_android && !_google,
-            textDirection: TextDirection.ltr,
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.done,
-            autofillHints: const [AutofillHints.email],
-            autocorrect: false,
-            enableSuggestions: false,
-            onChanged: (_) {
-              if (_problem != null) setState(() => _problem = null);
-            },
-            onSubmitted: (_) => _submit(),
-            decoration: InputDecoration(
-              labelText: say('الإيميل', 'Email'),
-              floatingLabelBehavior: FloatingLabelBehavior.always,
-              hintText: 'name@gmail.com',
-              hintTextDirection: TextDirection.ltr,
-              errorText: _problem,
-              errorMaxLines: 3,
-            ),
-          ),
-          if (_android) ...[
-            const SizedBox(height: 8),
-            TextButton.icon(
-              onPressed: _choose,
-              icon: const Icon(Icons.account_circle_outlined),
-              label: Text(
-                say('اختيار من حسابات الجهاز', 'Choose from device accounts'),
-              ),
-            ),
-          ],
-          const SizedBox(height: 14),
-          if (_google)
-            OutlinedButton(onPressed: _submit, child: Text(widget.action))
-          else
-            FilledButton(onPressed: _submit, child: Text(widget.action)),
+          if (_typing && !_entered) ..._field(),
         ],
       ),
     ),
   );
+
+  List<Widget> _field() => [
+    TextField(
+      controller: _text,
+      focusNode: _focus,
+      selectAllOnFocus: false,
+      onEditingComplete: () {},
+      autofocus: !_android && !_google,
+      textDirection: TextDirection.ltr,
+      keyboardType: TextInputType.emailAddress,
+      textInputAction: TextInputAction.done,
+      autofillHints: const [AutofillHints.email],
+      autocorrect: false,
+      enableSuggestions: false,
+      onChanged: (_) {
+        if (_problem != null) setState(() => _problem = null);
+      },
+      onSubmitted: (_) => _submit(),
+      decoration: InputDecoration(
+        labelText: say('الإيميل', 'Email'),
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        hintText: 'name@gmail.com',
+        hintTextDirection: TextDirection.ltr,
+        errorText: _problem,
+        errorMaxLines: 3,
+      ),
+    ),
+    if (_android) ...[
+      const SizedBox(height: 8),
+      TextButton.icon(
+        onPressed: _choose,
+        icon: const Icon(Icons.account_circle_outlined),
+        label: Text(
+          say('اختيار من حسابات الجهاز', 'Choose from device accounts'),
+        ),
+      ),
+    ],
+    const SizedBox(height: 14),
+    if (_google)
+      OutlinedButton(onPressed: _submit, child: Text(widget.action))
+    else
+      FilledButton(onPressed: _submit, child: Text(widget.action)),
+  ];
 }

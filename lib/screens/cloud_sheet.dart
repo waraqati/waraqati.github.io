@@ -20,19 +20,17 @@ bool? googleDoorForTest;
 bool get cloudAvailable => googleDoorForTest ?? googleDoorOpens;
 
 /// ضغطة واحدة: تفتح نافذة Google، ويؤخذ الإيميل منها فلا يكتبه المدرس.
-Future<bool> enterCloud(BuildContext context) async {
+/// null عند النجاح، وإلا سبب الفشل. الفارغ يعني أن المدرس أغلقها.
+Future<String?> enterCloud(BuildContext context) async {
   final cloud = context.read<Cloud>();
   final subscriber = context.read<Subscriber>();
   try {
     await cloud.signIn();
   } on CloudProblem catch (problem) {
-    if (context.mounted && problem.message.isNotEmpty) {
-      notify(context, problem.message);
-    }
-    return false;
+    return problem.message;
   }
   if (cloud.email.isNotEmpty) unawaited(subscriber.save(cloud.email));
-  return true;
+  return null;
 }
 
 String get cloudNote => say(
@@ -43,9 +41,12 @@ String get cloudNote => say(
 );
 
 class GoogleButton extends StatefulWidget {
-  const GoogleButton({super.key, this.onDone});
+  const GoogleButton({super.key, this.onDone, this.onTrouble});
 
   final VoidCallback? onDone;
+
+  /// تعذّر الدخول لسبب ليس بيد المدرس.
+  final VoidCallback? onTrouble;
 
   @override
   State<GoogleButton> createState() => _GoogleButtonState();
@@ -53,6 +54,7 @@ class GoogleButton extends StatefulWidget {
 
 class _GoogleButtonState extends State<GoogleButton> {
   bool _busy = false;
+  String _problem = '';
 
   @override
   void initState() {
@@ -66,22 +68,54 @@ class _GoogleButtonState extends State<GoogleButton> {
   }
 
   Future<void> _enter() async {
-    setState(() => _busy = true);
-    final done = await enterCloud(context);
+    setState(() {
+      _busy = true;
+      _problem = '';
+    });
+    final problem = await enterCloud(context);
     if (!mounted) return;
-    setState(() => _busy = false);
-    if (done) widget.onDone?.call();
+    setState(() {
+      _busy = false;
+      _problem = problem ?? '';
+    });
+    if (problem == null) {
+      widget.onDone?.call();
+    } else if (problem.isNotEmpty) {
+      widget.onTrouble?.call();
+    }
   }
 
   @override
-  Widget build(BuildContext context) => FilledButton.icon(
-    onPressed: _busy ? null : _enter,
-    icon: const Icon(Icons.account_circle_outlined),
-    label: Text(
-      _busy
-          ? say('اختر حسابك في نافذة Google', 'Choose your account')
-          : say('المتابعة بحساب Google', 'Continue with Google'),
-    ),
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      FilledButton.icon(
+        onPressed: _busy ? null : _enter,
+        icon: const Icon(Icons.account_circle_outlined),
+        label: Text(
+          _busy
+              ? say('اختر حسابك في نافذة Google', 'Choose your account')
+              : say('المتابعة بحساب Google', 'Continue with Google'),
+        ),
+      ),
+      // تحت الزر، فالإشعار أسفل الشاشة تغطيه النافذة.
+      if (_problem.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              _problem,
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.6,
+                color: AppColors.danger,
+              ),
+            ),
+          ),
+        ),
+    ],
   );
 }
 

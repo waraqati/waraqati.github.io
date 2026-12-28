@@ -9,6 +9,8 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:waraqati/screens/cloud_sheet.dart';
 import 'package:waraqati/screens/email_sheet.dart';
+import 'package:waraqati/state/cloud.dart';
+import 'package:waraqati/state/papers_store.dart';
 import 'package:waraqati/state/subscriber.dart';
 import 'package:waraqati/state/subscriber_sync.dart';
 
@@ -149,5 +151,86 @@ void main() {
     await tester.tap(find.text('متابعة'));
     await tester.pumpAndSettle();
     expect(results, [true]);
+  });
+
+  Future<List<bool>> gate(WidgetTester tester, List<String> replies) async {
+    googleDoorForTest = true;
+    SharedPreferences.setMockInitialValues({
+      // إيميل مكتوب سابقاً لا يكفي.
+      'waraqati_exams.email': 'wrong@ggghh.com',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final results = <bool>[];
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => Subscriber(prefs)),
+          ChangeNotifierProvider(create: (_) => PapersStore(prefs)),
+          ChangeNotifierProvider(
+            create: (context) => Cloud(
+              prefs,
+              context.read<PapersStore>(),
+              client: MockClient(
+                (_) async => http.Response('[{"readTime":"x"}]', 200),
+              ),
+              google: (_) async => replies.removeAt(0),
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async => results.add(await ensureEmail(context)),
+                child: const Text('طباعة'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return results;
+  }
+
+  testWidgets('الطباعة بحساب Google، والإيميل المكتوب لا يكفي', (tester) async {
+    final who = base64Url.encode(
+      utf8.encode('{"user_id":"u","email":"ali@gmail.com"}'),
+    );
+    final results = await gate(tester, [
+      '{"error":"auth/popup-closed-by-user"}',
+      '{"idToken":"a.$who.c","refreshToken":"r"}',
+    ]);
+    await tester.tap(find.text('طباعة'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    // أغلق نافذة Google: يبقى مكانه بلا رسالة ولا كتابة.
+    await tester.tap(find.text('المتابعة بحساب Google'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(results, isEmpty);
+    await tester.tap(find.text('المتابعة بحساب Google'));
+    await tester.pumpAndSettle();
+    expect(results, [true]);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('waraqati_exams.email'), 'ali@gmail.com');
+    await tester.tap(find.text('طباعة'));
+    await tester.pumpAndSettle();
+    expect(results, [true, true]);
+  });
+
+  testWidgets('إن تعذّر دخول Google تظهر الكتابة فلا تتوقف الطباعة', (
+    tester,
+  ) async {
+    final results = await gate(tester, ['{"error":"auth/failed"}']);
+    await tester.tap(find.text('طباعة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المتابعة بحساب Google'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('تعذّر الدخول'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'ali@gmail.com');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    expect(results, [true]);
+    expect(tester.takeException(), isNull);
   });
 }
