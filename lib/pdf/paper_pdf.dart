@@ -9,6 +9,7 @@ import '../models/exam.dart';
 import '../models/exam_labels.dart';
 import '../models/mark_scheme.dart';
 import '../models/print_style.dart';
+import '../models/subject.dart';
 import 'pdf_fonts.dart';
 import 'text_layout.dart';
 
@@ -300,8 +301,8 @@ class _PaperBuilder {
   final TextLayout layout;
   final double size;
 
-  late final TextSpec body = TextSpec(size);
-  late final TextSpec strong = TextSpec(size, bold: true);
+  late final TextSpec body = TextSpec(size, tight: _slash && !_rtl);
+  late final TextSpec strong = body.weight(bold: true);
 
   static const double _width = 595.275590551181 - _margin * 2;
 
@@ -497,7 +498,8 @@ class _PaperBuilder {
     final last = column([
       ('المادة', 'Subject', labels.subject(paper.subject)),
       ('الزمن', 'Time', paper.duration),
-      if (total > 0) ('الدرجة', 'Marks', _digits(formatNumber(total))),
+      if (total > 0 && _style.scoreLook != ScoreLook.ovalsTotal)
+        ('الدرجة', 'Marks', _digits(formatNumber(total))),
     ]);
     final middle = _headerLayout.lines(
       paper.heading.trim().isEmpty ? labels.kind(paper.kind) : paper.heading,
@@ -506,6 +508,9 @@ class _PaperBuilder {
     );
     double height(List<TextLine> lines) =>
         lines.fold(0, (sum, l) => sum + l.height);
+    if (_style.headerLook == HeaderLook.strip) {
+      return _strip(small, title);
+    }
     // رمز النموذج داخل مربع تحت العنوان، ليُميَّز من بعيد عند التوزيع.
     final form = paper.form.isEmpty
         ? null
@@ -537,6 +542,9 @@ class _PaperBuilder {
       _headerLayout.line(labels.english ? 'Section:' : 'الشعبة:', small),
       _headerLayout.line(labels.english ? 'Date:' : 'التاريخ:', small),
     ];
+    final date = paper.date.trim().isEmpty
+        ? null
+        : _headerLayout.line(_digits(paper.date.trim()), small);
     return [
       _Band(tallest, (canvas, top) {
         stack(canvas, first, top, (_) => 0);
@@ -558,6 +566,16 @@ class _PaperBuilder {
           const starts = [0.0, _width * 0.54, _width * 0.76, _width + 10];
           for (var i = 0; i < 3; i++) {
             _text(canvas, names[i], starts[i], top - small.size * 0.3);
+            if (i == 2 && date != null) {
+              _text(
+                canvas,
+                date,
+                starts[i] + names[i].width + 4,
+                top - small.size * 0.3,
+                beside: names[i],
+              );
+              continue;
+            }
             _dots(
               canvas,
               starts[i] + names[i].width + 4,
@@ -580,6 +598,175 @@ class _PaperBuilder {
           _headerLayout,
         ),
     ];
+  }
+
+  PdfColor get _frame => _style.frameColor == null
+      ? PdfColors.black
+      : PdfColor.fromInt(0xFF000000 | _style.frameColor!);
+
+  /// سطر واحد: الصف، والعنوان، والتاريخ، ثم مربع اسم الطالب.
+  List<_Band> _strip(TextSpec small, TextSpec title) {
+    final english = labels.english;
+    final strongSmall = TextSpec(small.size, bold: true);
+    TextLine? line(String text, [TextSpec? spec]) => text.trim().isEmpty
+        ? null
+        : _headerLayout.line(text, spec ?? strongSmall);
+    // المادة تُذكر مع العنوان، إلا في الإنكليزي فاللغة تدل عليها.
+    final heading = paper.heading.trim().isNotEmpty
+        ? paper.heading.trim()
+        : english && paper.subject == Subject.english
+        ? labels.kind(paper.kind)
+        : '${labels.kind(paper.kind)}${english ? ', ' : '، '}'
+              '${labels.subject(paper.subject)}';
+    final total = _marks.printed;
+    final first = [
+      line(_style.authority),
+      line(paper.school),
+      line(labels.grade(paper.grade)),
+    ].nonNulls.toList();
+    final last = [
+      line(
+        paper.date.trim().isEmpty
+            ? '${english ? 'Date' : 'التاريخ'}:    /    /        '
+            : _digits(paper.date.trim()),
+      ),
+      if (paper.duration.trim().isNotEmpty)
+        line('${english ? 'Time' : 'الزمن'}: ${paper.duration.trim()}'),
+      if (total > 0 && !_ovals)
+        line(
+          '${english ? 'Marks' : 'الدرجة'}: ${_digits(formatNumber(total))}',
+        ),
+    ].nonNulls.toList();
+    final middle = _headerLayout.lines(
+      paper.form.isEmpty ? heading : '$heading (${paper.form})',
+      title,
+      _width * 0.42,
+    );
+    final tallest = [
+      _heightOf(first),
+      _heightOf(middle),
+      _heightOf(last),
+    ].reduce(math.max);
+    final name = line(english ? 'Name:' : 'الاسم:')!;
+    final other = _style.bothNames
+        // باتجاه لغته، لتقع النقطتان في مكانهما.
+        ? TextLayout(
+            layout.fonts,
+            rtl: english,
+            scale: layout.scale,
+            font: _style.headerFont.font,
+            color: _headerLayout.color,
+          ).line(english ? 'الاسم:' : 'Name:', strongSmall)
+        : line(english ? 'Section:              ' : 'الشعبة:              ');
+    final box = small.lineHeight * 1.2;
+    return [
+      _Band(tallest, (canvas, top) {
+        void column(List<TextLine> lines, double Function(TextLine) start) {
+          var y = top;
+          for (final l in lines) {
+            _text(canvas, l, start(l), y);
+            y -= l.height;
+          }
+        }
+
+        column(first, (_) => 3);
+        column(middle, (l) => (_width - l.width) / 2);
+        column(last, (l) => _width - l.width - 3);
+      }),
+      if (_style.studentLine)
+        _Band(box + size * 0.5, (canvas, top) {
+          final y = top - size * 0.2;
+          canvas
+            ..setStrokeColor(_frame)
+            ..setLineWidth(1.6)
+            ..drawRect(_margin + 2, y - box, _width - 4, box)
+            ..strokePath();
+          final text = y - (box - name.height) / 2;
+          _text(canvas, name, 10, text, beside: other);
+          if (other != null) {
+            _text(canvas, other, _width - other.width - 10, text, beside: name);
+          }
+        })
+      else
+        _gap(0.5),
+      if (MarkScheme.neededQuestions(paper, all: draft) case final count?)
+        ..._centered(
+          _digits(labels.answerQuestions(count)),
+          TextSpec(small.size, bold: true),
+          _headerLayout,
+        ),
+    ];
+  }
+
+  // ---- دوائر الدرجات ----
+
+  bool get _slash => _style.numbering == QuestionNumbering.slash;
+  bool get _ovals => _style.scoreLook != ScoreLook.text;
+  late final double _ovalWidth = size * 3;
+  late final double _ovalHeight = size * 4.6;
+
+  /// ما بقي من ارتفاع دائرة السؤال الحالي، وعرض ما تأخذه من السطر.
+  double _ovalLeft = 0;
+  double _ovalRoom = 0;
+  double get _side => _ovalLeft > 0 ? _ovalRoom : 0;
+
+  /// ينقص ما مر بجانب الدائرة.
+  List<_Band> _past(List<_Band> bands) {
+    if (_ovalLeft > 0) {
+      _ovalLeft -= bands.fold(0.0, (sum, b) => sum + b.height);
+    }
+    return bands;
+  }
+
+  /// فراغ حتى تنتهي الدائرة، قبل ما يأخذ عرض الورقة كله.
+  List<_Band> _clear() {
+    if (_ovalLeft <= 0) return const [];
+    final rest = _ovalLeft;
+    _ovalLeft = 0;
+    // شريط مرسوم، فلا يُحذف مع الفراغات في أول الصفحة.
+    return [_Band(rest, (_, _) {})];
+  }
+
+  /// دوائر [marks] من نهاية السطر، ترسم إلى الأسفل بجانب ما بعدها.
+  _Band _ovalBand(List<double> marks) {
+    _ovalRoom = marks.length * (_ovalWidth + size * 0.5) + size * 0.3;
+    _ovalLeft = _ovalHeight + size * 0.3;
+    return _Band(0, (canvas, top) {
+      for (final (i, mark) in marks.indexed) {
+        final start = _width - (i + 1) * (_ovalWidth + size * 0.5);
+        final left = _left(start, _ovalWidth);
+        final middle = top - _ovalHeight / 2;
+        canvas
+          ..setStrokeColor(_frame)
+          ..setLineWidth(1.6)
+          ..drawEllipse(
+            left + _ovalWidth / 2,
+            middle,
+            _ovalWidth / 2,
+            _ovalHeight / 2 - 1,
+          )
+          ..strokePath()
+          ..setStrokeColor(PdfColors.black)
+          ..setLineWidth(1)
+          ..drawLine(
+            left + _ovalWidth * 0.24,
+            middle + size * 0.25,
+            left + _ovalWidth * 0.76,
+            middle + size * 0.25,
+          )
+          ..strokePath();
+        final text = layout.line(
+          _digits(formatNumber(mark)),
+          TextSpec(size * 0.9),
+        );
+        _text(
+          canvas,
+          text,
+          start + (_ovalWidth - text.width) / 2,
+          middle - size * 0.2,
+        );
+      }
+    });
   }
 
   // ---- الأسئلة ----
@@ -608,31 +795,82 @@ class _PaperBuilder {
       } else {
         title = '';
       }
-    } else if (title.isEmpty && single != null) {
+    } else if (title.isEmpty && (single != null || _slash)) {
+      // «س1/ أ/ الصيغة» في سطر واحد حين يكون الترقيم بالشرطة.
+      final single = branches.first;
       title = _prompt(single);
       titleId = PaperSpot.prompt(single);
       usedPrompt = true;
     }
 
     if (MarkScheme.needed(question, all: draft) case final count?) {
-      final note = labels.answerOnly(count, branches: branches.length > 1);
+      final note = labels.answerOnly(
+        count,
+        branches: branches.length > 1,
+        short: _slash,
+      );
       title = title.isEmpty ? note : '$title ($note)';
     }
 
+    // «اقرأ النص ثم أجب»: القطعة بلا صيغة ليست فرعاً مرقّماً.
+    final parts = [
+      for (final b in branches)
+        if (b.type != BranchType.passage || b.prompt.trim() != '-') b,
+    ];
+    final alone = parts.length <= 1;
+    final lettered = single == null && usedPrompt && !alone;
+    // الجدول والقطعة والأعمدة بعرض الورقة، فالدائرة بجانب أول فرع غيرها.
+    final mark = _marks.question(question);
+    final beside = _ovals && mark != null
+        ? branches.indexWhere((b) => !_wide.contains(b.type))
+        : -1;
+    final ovals = [
+      if (beside >= 0) ...[
+        mark!,
+        if (number == 0 && _style.scoreLook == ScoreLook.ovalsTotal)
+          _marks.printed,
+      ],
+    ];
+    _ovalLeft = 0;
     final groups = <List<_Band>>[];
+    // ما بجانب الدائرة يبقى معها في صفحة واحدة.
+    List<_Band>? joined;
     for (var i = 0; i < branches.length; i++) {
-      groups.addAll(
-        _branch(
-          branches[i],
-          letter: single == null ? labels.letter(i) : null,
-          skipItem: usedItem,
-          showPrompt: !usedPrompt,
-        ),
+      if (i == beside) {
+        joined = [_ovalBand(ovals)];
+        groups.add(joined);
+      }
+      final at = parts.indexOf(branches[i]);
+      final groupsOf = _branch(
+        branches[i],
+        letter: alone || at < 0 || (lettered && i == 0)
+            ? null
+            : labels.letter(at),
+        skipItem: usedItem,
+        showPrompt: !usedPrompt || (single == null && i > 0),
       );
+      if (joined != null) {
+        var room = _ovalHeight - joined.fold(0.0, (sum, b) => sum + b.height);
+        while (groupsOf.isNotEmpty && room > 0) {
+          final part = groupsOf.removeAt(0);
+          joined.addAll(part);
+          room -= part.fold(0.0, (sum, b) => sum + b.height);
+        }
+      }
+      groups.addAll(groupsOf);
     }
+    if (_ovalLeft > 0) groups.last.addAll(_clear());
     final bar = [
       _gap(0.35),
-      ..._tagged(titleId, _titleBar(title, _marks.question(question), number)),
+      ..._tagged(
+        titleId,
+        _titleBar(
+          title,
+          ovals.isEmpty ? mark : null,
+          number,
+          letter: lettered ? labels.letter(0) : null,
+        ),
+      ),
       _gap(0.3),
     ];
     // العنوان لا يبقى وحيداً في آخر الصفحة.
@@ -641,10 +879,23 @@ class _PaperBuilder {
     return groups;
   }
 
-  List<_Band> _titleBar(String title, double? marks, int number) {
-    const pad = 8.0;
+  static const Set<BranchType> _wide = {
+    BranchType.passage,
+    BranchType.table,
+    BranchType.matching,
+    BranchType.poem,
+  };
+
+  List<_Band> _titleBar(
+    String title,
+    double? marks,
+    int number, {
+    String? letter,
+  }) {
+    final pad = _slash && !_style.shadedTitles ? 3.0 : 8.0;
     final label = layout.line(
-      '${_digits(labels.printedQuestion(number, _style.numbering))}: ',
+      '${_digits(labels.printedQuestion(number, _style.numbering))}'
+      '${_slash ? '/' : ':'}${letter == null ? '' : '$letter/'} ',
       strong,
     );
     final labelWidth = label.width + size * 0.35;
@@ -718,31 +969,52 @@ class _PaperBuilder {
         _paragraph(
           prompt,
           strong,
-          marker: letter == null ? null : '$letter)',
-          end: marks == null || letter == null
+          marker: letter == null ? null : _lettered(letter),
+          end: marks == null || marks == 0 || letter == null || _ovals
               ? null
               : _digits('(${labels.marks(marks)})'),
           spot: PaperSpot.prompt(branch),
         ),
       );
+      _past(head);
     }
     if (branch.type == BranchType.fillBlank &&
         branch.givenWords.trim().isNotEmpty) {
+      final room = _width - _side;
       final words = layout.lines(
-        '( ${branch.givenWords.trim()} )',
+        _slash ? branch.givenWords.trim() : '( ${branch.givenWords.trim()} )',
         strong,
-        _width - 20,
+        room - 20,
       );
+      final widest = words.fold(0.0, (w, l) => math.max(w, l.width)) + 14;
+      final tall = _heightOf(words);
+      if (_slash) {
+        head.add(
+          _Band(0, (canvas, top) {
+            canvas
+              ..setStrokeColor(PdfColors.black)
+              ..setLineWidth(0.9)
+              ..drawRect(
+                _left((room - widest) / 2, widest),
+                top - tall,
+                widest,
+                tall,
+              )
+              ..strokePath();
+          }),
+        );
+      }
       for (final line in words) {
         head.add(
           _Band(
             line.height,
-            (canvas, top) =>
-                _text(canvas, line, (_width - line.width) / 2, top),
+            (canvas, top) => _text(canvas, line, (room - line.width) / 2, top),
             _whole(PaperSpot.words(branch)),
           ),
         );
       }
+      if (_slash) head.add(_gap(0.3));
+      _past([for (final line in words) _Band(line.height)]);
     }
 
     final columns = switch (branch.type) {
@@ -752,6 +1024,7 @@ class _PaperBuilder {
       _ => null,
     };
     if (columns != null) {
+      head.addAll(_clear());
       groups.addAll(columns);
       if (groups.isEmpty) return head.isEmpty ? [] : [head];
       groups.first.insertAll(0, head);
@@ -786,7 +1059,9 @@ class _PaperBuilder {
               !identical(item, skipItem)
           ? math.min(image.$1, _width * 0.6)
           : null;
-      final narrow = side == null ? 0.0 : side + 12;
+      final narrow = (side == null ? 0.0 : side + 12) + _side;
+      // عرض الدائرة لهذه الفقرة كلها، وإن انتهت الدائرة في وسطها.
+      final edge = _side;
       if (identical(item, skipItem)) {
         // طُبع نصه في عنوان السؤال.
       } else if (text.isEmpty && options.isEmpty) {
@@ -798,12 +1073,12 @@ class _PaperBuilder {
             text,
             body,
             marker: firstWithLetter && stem
-                ? '$letter)'
+                ? _lettered(letter)
                 : plain
                 ? null
-                : _digits('${stem ? number : number + 1}-'),
+                : _digits('${stem ? number : number + 1}${_slash ? '.' : '-'}'),
             hang: free && letter != null,
-            end: firstWithLetter && marks != null
+            end: firstWithLetter && marks != null && marks > 0 && !_ovals
                 ? _digits('(${labels.marks(marks)})')
                 : branch.type == BranchType.trueFalse
                 ? '(          )'
@@ -829,7 +1104,7 @@ class _PaperBuilder {
             (canvas, top) => _drawImage(
               canvas,
               image.$3,
-              _width - side,
+              _width - side - edge,
               top - 3,
               side,
               height,
@@ -840,17 +1115,28 @@ class _PaperBuilder {
               (
                 3,
                 _Band(height, null, [
-                  (PaperSpot.image(item), _left(_width - side, side), side),
+                  (
+                    PaperSpot.image(item),
+                    _left(_width - side - edge, side),
+                    side,
+                  ),
                 ]),
               ),
             ],
           ),
         ];
       } else if (image != null) {
-        bands.add(_imageBand(item, image));
+        _past(bands);
+        final clear = _clear();
+        bands
+          ..addAll(clear)
+          ..add(_imageBand(item, image));
       }
       if (item.table case final table?) {
+        if (image == null) _past(bands);
+        final clear = _clear();
         bands
+          ..addAll(clear)
           ..add(_gap(0.3))
           ..addAll(
             _grid(
@@ -864,14 +1150,17 @@ class _PaperBuilder {
         for (var i = 0; i < count; i++) {
           bands.add(
             _Band(
-              size * 1.9,
-              (canvas, top) => _dots(canvas, 4, _width - 4, top - size * 1.6),
+              _slash ? body.lineHeight : size * 1.9,
+              (canvas, top) => _slash
+                  ? _text(canvas, layout.line('-', strong), 4, top)
+                  : _dots(canvas, 4, _width - 4 - edge, top - size * 1.6),
             ),
           );
         }
       }
       if (bands.isEmpty) continue;
-      bands.add(_gap(0.22));
+      if (!_slash) bands.add(_gap(0.22));
+      _past(bands);
       groups.add(bands);
     }
     if (groups.isEmpty) return head.isEmpty ? [] : [head];
@@ -970,9 +1259,10 @@ class _PaperBuilder {
 
   /// عمودان: الأول مرقّم والثاني بحروف، وترتيب الثاني من [Branch.mixed].
   List<List<_Band>> _matching(Branch branch) {
+    final hang = size * (_slash ? 1.6 : 1.75);
     const column = _width * 0.46;
     const other = _width - column;
-    final room = column - _hang - 4;
+    final room = column - hang - 4;
     final first = [
       for (final item in branch.items)
         if (item.text.trim().isNotEmpty || draft)
@@ -1005,8 +1295,22 @@ class _PaperBuilder {
     final rows = math.max(first.length, second.length);
     if (rows == 0) return const [];
     final heads = [
-      layout.line(labels.english ? 'Column A' : 'العمود الأول', strong),
-      layout.line(labels.english ? 'Column B' : 'العمود الثاني', strong),
+      layout.line(
+        _slash && !_rtl
+            ? 'List A'
+            : labels.english
+            ? 'Column A'
+            : 'العمود الأول',
+        strong,
+      ),
+      layout.line(
+        _slash && !_rtl
+            ? 'List B'
+            : labels.english
+            ? 'Column B'
+            : 'العمود الثاني',
+        strong,
+      ),
     ];
     final groups = <List<_Band>>[
       for (var i = 0; i < rows; i++)
@@ -1021,11 +1325,11 @@ class _PaperBuilder {
               void side(List<TextLine> lines, String marker, double start) {
                 final mark = layout.line(marker, strong);
                 _text(canvas, mark, start + 4, top, beside: lines.first);
-                _stack(canvas, lines, start + _hang, top);
+                _stack(canvas, lines, start + hang, top);
               }
 
               if (i < first.length) {
-                side(first[i].$2, _digits('${i + 1}-'), 0);
+                side(first[i].$2, _digits('${i + 1}${_slash ? '.' : '-'}'), 0);
               }
               if (i < second.length) {
                 side(second[i].$2, '${labels.letter(i)})', other);
@@ -1042,8 +1346,8 @@ class _PaperBuilder {
     groups.first.insert(
       0,
       _Band(strong.lineHeight, (canvas, top) {
-        _text(canvas, heads[0], _hang, top);
-        _text(canvas, heads[1], other + _hang, top);
+        _text(canvas, heads[0], hang, top);
+        _text(canvas, heads[1], other + hang, top);
       }),
     );
     groups.last.add(_gap(0.2));
@@ -1217,7 +1521,10 @@ class _PaperBuilder {
     ];
   }
 
-  late final double _hang = size * 1.75;
+  /// حرف الفرع: «أ)» أو «أ/».
+  String _lettered(String letter) => '$letter${_slash ? '/' : ')'}';
+
+  late final double _hang = size * (_slash ? 1.35 : 1.75);
 
   /// فقرة بعلامة في أولها (رقم أو حرف)، ونص في آخر سطرها الأول.
   List<_Band> _paragraph(
@@ -1227,12 +1534,16 @@ class _PaperBuilder {
     String? end,
     bool hang = false,
     String? spot,
-    double narrow = 0,
+    double? narrow,
   }) {
-    final width = _width - narrow;
+    final width = _width - (narrow ?? _side);
     final mark = marker == null
         ? null
-        : layout.line(marker, TextSpec(spec.size, bold: true));
+        : layout.line(
+            marker,
+            // رقم الفقرة عادي في أوراق الشرطة، والحرف مع صيغته غامق.
+            spec.weight(bold: spec.bold || !_slash || !marker.endsWith('.')),
+          );
     final start = mark != null || hang
         ? math.max(_hang, (mark?.width ?? 0) + 4 + size * 0.4)
         : 4.0;

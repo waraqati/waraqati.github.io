@@ -44,7 +44,10 @@ class ExamLabels {
       : marksCount(value);
 
   /// «أجب عن فرعين فقط».
-  String answerOnly(int count, {required bool branches}) => english
+  String answerOnly(int count, {required bool branches, bool short = false}) =>
+      english && short
+      ? 'Do $count only'
+      : english
       ? 'Answer $count ${branches ? 'branch' : 'point'}'
             '${count == 1
                 ? ''
@@ -91,7 +94,7 @@ class ExamLabels {
   /// رقم السؤال كما يُطبع.
   String printedQuestion(int index, QuestionNumbering numbering) =>
       switch (numbering) {
-        QuestionNumbering.short => question(index),
+        QuestionNumbering.short || QuestionNumbering.slash => question(index),
         QuestionNumbering.long when english => 'Question ${index + 1}',
         QuestionNumbering.long =>
           'السؤال ${index < _ordinals.length ? _ordinals[index] : index + 1}',

@@ -381,6 +381,8 @@ class ExamDraft {
     this.duration = '',
     this.heading = '',
     this.form = '',
+    this.date = '',
+    this.fromTemplate = false,
     this.language = '',
     this.total,
     this.required,
@@ -417,6 +419,8 @@ class ExamDraft {
           ? json['language'] as String
           : '',
       form: forms.contains(json['form']) ? json['form'] as String : '',
+      date: _text(json['date']),
+      fromTemplate: json['fromTemplate'] == true,
       onePage: json['onePage'] != false,
       style: PrintStyle.fromJson(json['style']),
       fontSize: (_number(json['fontSize']) ?? defaultFontSize).clamp(
@@ -475,6 +479,12 @@ class ExamDraft {
   bool get english =>
       language.isEmpty ? subject == Subject.english : language == 'en';
 
+  /// شكلها من قالب، فلا يصير افتراضياً للأوراق التالية.
+  bool fromTemplate;
+
+  /// تاريخ الامتحان كما يُطبع. الفارغ يترك مكاناً يكتبه الطالب.
+  String date;
+
   /// رمز النموذج في الترويسة: A أو B، والفارغ بلا رمز.
   String form;
 
@@ -494,6 +504,48 @@ class ExamDraft {
   final DateTime createdAt;
   DateTime updatedAt;
   List<ExamQuestion> questions;
+
+  /// نسخة بالتقسيم والصيغ والدرجات والشكل، بلا نصوص الأسئلة وصورها.
+  ExamDraft emptied() {
+    final copy = fresh()
+      ..date = ''
+      ..form = '';
+    for (final question in copy.questions) {
+      for (final branch in question.branches) {
+        branch.givenWords = '';
+        for (final (i, item) in branch.items.indexed) {
+          item.image = null;
+          if (item.table case final table?) {
+            for (var r = table.headerRow ? 1 : 0; r < table.rows; r++) {
+              table.cells[r].fillRange(0, table.columns, '');
+            }
+          }
+          // عناوين أعمدة الجدول من شكله، لا من أسئلته.
+          if (branch.type == BranchType.table && branch.headerRow && i == 0) {
+            continue;
+          }
+          item
+            ..text = ''
+            ..options = [];
+        }
+      }
+    }
+    return copy;
+  }
+
+  /// نسخة بمعرّفات جديدة لها ولأسئلتها.
+  ExamDraft fresh() {
+    Object? clean(Object? value) => switch (value) {
+      final Map<String, dynamic> map => {
+        for (final MapEntry(:key, :value) in map.entries)
+          if (key != 'id' || map.containsKey('ratio')) key: clean(value),
+      },
+      final List<dynamic> list => [for (final v in list) clean(v)],
+      _ => value,
+    };
+    final json = clean(toJson())! as Map<String, dynamic>;
+    return ExamDraft.fromJson({...json, 'id': newId()});
+  }
 
   Set<String> get imageIds => {
     for (final question in questions)
@@ -517,6 +569,8 @@ class ExamDraft {
     'duration': duration,
     'heading': heading,
     'form': form,
+    if (date.isNotEmpty) 'date': date,
+    if (fromTemplate) 'fromTemplate': true,
     if (language.isNotEmpty) 'language': language,
     'total': ?total,
     'required': ?required,

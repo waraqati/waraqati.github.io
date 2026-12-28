@@ -23,6 +23,15 @@ List<(int?, String)> get _inks => [
   (0x5D2E2E, say('بني', 'Brown')),
 ];
 
+/// ألوان الإطارات أفتح من ألوان النص، فهي خطوط لا تُقرأ.
+List<(int?, String)> get _frames => [
+  (null, say('أسود', 'Black')),
+  (0x2E75B6, say('أزرق', 'Blue')),
+  (0x2E8B57, say('أخضر', 'Green')),
+  (0xD9782D, say('برتقالي', 'Orange')),
+  (0xB23A48, say('أحمر', 'Red')),
+];
+
 String _inkName(int? color) => _inks
     .firstWhere(
       (ink) => ink.$1 == color,
@@ -285,6 +294,13 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
       (ink) => ink.$2,
       (v) => _style.color = v.$1,
     ),
+    if (_style.font == PrintFont.times)
+      _flag(
+        say('الغامق مائل', 'Slanted bold'),
+        _style.italicBold,
+        (v) => _style.italicBold = v,
+        note: say('للحروف الإنكليزية', 'For Latin letters'),
+      ),
     _flag(
       say('غامق لكل النص', 'All text bold'),
       _style.boldAll,
@@ -404,6 +420,26 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
           (v) => _style.basmala = v,
         ),
       if (shown) ...[
+        _pick<HeaderLook>(
+          say('شكل الترويسة', 'Header layout'),
+          _style.headerLook,
+          HeaderLook.values,
+          (v) => v.label,
+          (v) => _style.headerLook = v,
+        ),
+        _field(
+          say('تاريخ الامتحان (اختياري)', 'Exam date (optional)'),
+          _paper.date,
+          'date',
+          (v) => _paper.date = v,
+          hint: '24/11/2026',
+        ),
+        if (_style.headerLook == HeaderLook.strip && _style.studentLine)
+          _flag(
+            say('الاسم بالعربي والإنكليزي', 'Name in both languages'),
+            _style.bothNames,
+            (v) => _style.bothNames = v,
+          ),
         _flag(
           say('سطر اسم الطالب', 'Student name line'),
           _style.studentLine,
@@ -543,7 +579,11 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
         _style.numbering,
         QuestionNumbering.values,
         (n) => english
-            ? (n == QuestionNumbering.short ? 'Q1' : 'Question 1')
+            ? switch (n) {
+                QuestionNumbering.short => 'Q1',
+                QuestionNumbering.long => 'Question 1',
+                QuestionNumbering.slash => 'Q1/',
+              }
             : n.label,
         (v) => _style.numbering = v,
       ),
@@ -556,6 +596,25 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
             'للترقيم والدرجات، ولا تغيّر ما كتبته في الأسئلة',
             'For numbering and marks only',
           ),
+        ),
+      _pick<ScoreLook>(
+        say('درجة السؤال', 'Question score'),
+        _style.scoreLook,
+        ScoreLook.values,
+        (v) => v.label,
+        (v) => _style.scoreLook = v,
+      ),
+      if (_style.scoreLook != ScoreLook.text ||
+          _style.headerLook == HeaderLook.strip)
+        _pick<(int?, String)>(
+          say('لون الدوائر ومربع الاسم', 'Ovals and name box colour'),
+          _frames.firstWhere(
+            (f) => f.$1 == _style.frameColor,
+            orElse: () => (_style.frameColor, say('خاص', 'Custom')),
+          ),
+          _frames,
+          (v) => v.$2,
+          (v) => _style.frameColor = v.$1,
         ),
       _flag(
         say('تظليل عناوين الأسئلة', 'Shade question titles'),

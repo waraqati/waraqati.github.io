@@ -24,9 +24,34 @@ enum PrintFont {
 
 enum QuestionNumbering {
   short('س1', 'Q1'),
-  long('السؤال الأول', 'Question 1');
+  long('السؤال الأول', 'Question 1'),
+
+  /// ‏س1/ ثم 1. ثم «-» للجواب، كما تُكتب أوراق الإنكليزي عادة.
+  slash('س1/', 'Q1/');
 
   const QuestionNumbering(this._ar, this._en);
+  final String _ar;
+  final String _en;
+  String get label => say(_ar, _en);
+}
+
+enum HeaderLook {
+  classic('ثلاثة أعمدة', 'Three columns'),
+  strip('سطر واحد ومربع للاسم', 'One line and a name box');
+
+  const HeaderLook(this._ar, this._en);
+  final String _ar;
+  final String _en;
+  String get label => say(_ar, _en);
+}
+
+/// كيف تُكتب درجة السؤال على الورقة.
+enum ScoreLook {
+  text('كتابة بجانب السؤال', 'Written beside the question'),
+  ovals('دائرة لكل سؤال', 'An oval for each question'),
+  ovalsTotal('دوائر مع المجموع', 'Ovals with the total');
+
+  const ScoreLook(this._ar, this._en);
   final String _ar;
   final String _en;
   String get label => say(_ar, _en);
@@ -83,6 +108,11 @@ class PrintStyle {
     this.studentLine = true,
     this.signatures = false,
     this.pageNumbers = true,
+    this.headerLook = HeaderLook.classic,
+    this.scoreLook = ScoreLook.text,
+    this.frameColor,
+    this.bothNames = false,
+    this.italicBold = false,
     this.authority = '',
     this.principal = '',
     this.footerText = '',
@@ -118,6 +148,13 @@ class PrintStyle {
       studentLine: flag('studentLine', normal.studentLine),
       signatures: flag('signatures', normal.signatures),
       pageNumbers: flag('pageNumbers', normal.pageNumbers),
+      headerLook: pick(HeaderLook.values, 'headerLook', normal.headerLook),
+      scoreLook: pick(ScoreLook.values, 'scoreLook', normal.scoreLook),
+      frameColor: json['frameColor'] is int
+          ? (json['frameColor'] as int) & 0xFFFFFF
+          : null,
+      bothNames: flag('bothNames', normal.bothNames),
+      italicBold: flag('italicBold', normal.italicBold),
       authority: text('authority'),
       principal: text('principal'),
       footerText: text('footerText'),
@@ -148,6 +185,18 @@ class PrintStyle {
   bool studentLine;
   bool signatures;
   bool pageNumbers;
+  HeaderLook headerLook;
+  ScoreLook scoreLook;
+
+  /// لون مربع الاسم ودوائر الدرجات. ‎0xRRGGBB، أو null للأسود.
+  int? frameColor;
+
+  /// «Name:» و«الاسم:» معاً في مربع الاسم.
+  bool bothNames;
+
+  /// الغامق يُطبع مائلاً. لخط نيو رومان فقط.
+  bool italicBold;
+  bool get slanted => italicBold && font == PrintFont.times;
 
   /// الجهة فوق اسم المدرسة، مثل «مديرية تربية البصرة».
   String authority;
@@ -174,6 +223,11 @@ class PrintStyle {
     'studentLine': studentLine,
     'signatures': signatures,
     'pageNumbers': pageNumbers,
+    if (headerLook != HeaderLook.classic) 'headerLook': headerLook.name,
+    if (scoreLook != ScoreLook.text) 'scoreLook': scoreLook.name,
+    'frameColor': ?frameColor,
+    if (bothNames) 'bothNames': true,
+    if (italicBold) 'italicBold': true,
     'authority': authority,
     'principal': principal,
     'footerText': footerText,

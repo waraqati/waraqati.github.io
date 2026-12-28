@@ -30,6 +30,7 @@ flutter:
   assets:
     - assets/fonts/Alexandria-OFL.txt
     - assets/pdf/
+    - assets/templates/
     - assets/math/
     - assets/quran/
   fonts:

@@ -12,6 +12,7 @@ import '../../models/exam_labels.dart';
 import '../../state/cloud.dart';
 import '../../state/paper_editor.dart';
 import '../../state/papers_store.dart';
+import '../../state/templates_store.dart';
 import '../../widgets/centered_body.dart';
 import '../../widgets/notify.dart';
 import '../../widgets/palm_mark.dart';
@@ -24,7 +25,15 @@ import 'preview_screen.dart';
 import 'question_view.dart';
 import 'subject_look.dart';
 
-enum _QuestionAction { marks, earlier, later, duplicate, delete, saveCopy }
+enum _QuestionAction {
+  marks,
+  earlier,
+  later,
+  duplicate,
+  delete,
+  saveCopy,
+  template,
+}
 
 /// محرر نمط التركيز: سؤال واحد ظاهر في كل مرة.
 class PaperScreen extends StatefulWidget {
@@ -145,7 +154,28 @@ class _PaperScreenState extends State<PaperScreen> {
           );
       case _QuestionAction.saveCopy:
         unawaited(_saveCopy());
+      case _QuestionAction.template:
+        unawaited(_saveTemplate());
     }
+  }
+
+  /// التقسيم والصيغ والشكل بلا الأسئلة، ليبدأ منها ورقة أخرى.
+  Future<void> _saveTemplate() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final ok = await context.read<TemplatesStore>().add(_editor.paper);
+    if (!mounted) return;
+    notify(
+      context,
+      ok
+          ? say(
+              'حُفظت في «قوالبي» بلا نصوص الأسئلة',
+              'Saved in My templates, without the questions',
+            )
+          : say(
+              'لم يُحفظ القالب. قد تكون مساحة الجهاز ممتلئة',
+              'Template not saved. The device may be full',
+            ),
+    );
   }
 
   /// النسخة تُحفظ في «أوراقي»، ويبقى المدرس في ورقته.
@@ -289,6 +319,10 @@ class _PaperScreenState extends State<PaperScreen> {
         PopupMenuItem(
           value: _QuestionAction.saveCopy,
           child: Text(say('حفظ نسخة من الورقة', 'Save a copy of the paper')),
+        ),
+        PopupMenuItem(
+          value: _QuestionAction.template,
+          child: Text(say('حفظها كقالب', 'Save as template')),
         ),
       ],
     );

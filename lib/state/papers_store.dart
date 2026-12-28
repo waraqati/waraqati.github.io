@@ -118,6 +118,38 @@ class PapersStore extends ChangeNotifier {
     return await save(paper) ? paper : null;
   }
 
+  /// ورقة من قالب. [look] يبقي شكل القالب، وإلا فشكل آخر ورقة للمدرس.
+  Future<ExamDraft?> createFrom(
+    ExamDraft template, {
+    required Subject subject,
+    required String grade,
+    required bool look,
+  }) async {
+    final time = _now();
+    final json = template.fresh().toJson()
+      ..['subject'] = subject.name
+      ..['grade'] = grade
+      ..['createdAt'] = time.toIso8601String()
+      ..['updatedAt'] = time.toIso8601String();
+    final paper = ExamDraft.fromJson(json);
+    final tail = paper.english ? _englishKeys : '';
+    paper
+      ..title = ExamDraft.defaultTitle(subject, paper.kind, paper.english)
+      ..fromTemplate = look;
+    if (paper.school.isEmpty && paper.style.headerLook == HeaderLook.classic) {
+      paper.school = _prefs.getString('$_schoolKey$tail') ?? '';
+    }
+    if (paper.teacher.isEmpty && paper.style.headerLook == HeaderLook.classic) {
+      paper.teacher = _prefs.getString('$_teacherKey$tail') ?? '';
+    }
+    if (!look) {
+      final least = paper.style.minFontSize;
+      paper.style = _lastStyle(tail);
+      if (least < paper.style.minFontSize) paper.style.minFontSize = least;
+    }
+    return await save(paper) ? paper : null;
+  }
+
   Future<ExamDraft?> duplicate(ExamDraft source) async {
     final time = _now();
     final json =
@@ -160,13 +192,15 @@ class PapersStore extends ChangeNotifier {
     if (paper.school.isNotEmpty) {
       await _write('$_schoolKey$tail', paper.school);
     }
-    if (paper.total case final total?) {
+    if (paper.total case final total? when !paper.fromTemplate) {
       await _write(_totalKey, formatNumber(total));
     }
     if (paper.teacher.isNotEmpty) {
       await _write('$_teacherKey$tail', paper.teacher);
     }
-    await _write('$_styleKey$tail', jsonEncode(paper.style.toJson()));
+    if (!paper.fromTemplate) {
+      await _write('$_styleKey$tail', jsonEncode(paper.style.toJson()));
+    }
     notifyListeners();
     return true;
   }

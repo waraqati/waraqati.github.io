@@ -11,6 +11,7 @@ import '../state/home_controller.dart';
 import '../state/owner.dart';
 import '../state/papers_store.dart';
 import '../state/subscriber.dart';
+import '../state/templates_store.dart';
 import '../styles/focus/focus_home.dart';
 import 'app_info.dart';
 import 'appearance.dart';
@@ -40,6 +41,9 @@ class WaraqatiRoot extends StatelessWidget {
           }
           return store;
         },
+      ),
+      ChangeNotifierProvider<TemplatesStore>(
+        create: (_) => TemplatesStore(prefs),
       ),
       ChangeNotifierProvider<Cloud>(
         lazy: false,

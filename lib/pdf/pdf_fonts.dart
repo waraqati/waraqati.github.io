@@ -31,7 +31,12 @@ class PdfFontFiles {
     this._symbols,
     this._math,
     this._quran,
+    this._slanted,
   );
+
+  /// غامق نيو رومان المائل، بدل الغامق العادي.
+  final ByteData? _slanted;
+  static ByteData? _slantedFile;
 
   static final Map<PrintFont, _FamilyFiles> _families = {};
   static ByteData? _symbolsFile;
@@ -42,6 +47,7 @@ class PdfFontFiles {
     PrintFont font = PrintFont.cairo,
     Iterable<PrintFont> others = const [],
     bool quran = false,
+    bool slanted = false,
   ]) async {
     // بالتتابع: Future.wait لا يعمل مع المستقبلات المتزامنة لحزمة الملفات.
     final main = await _family(font);
@@ -61,18 +67,28 @@ class PdfFontFiles {
       _symbolsFile ??= await rootBundle.load('assets/pdf/Symbols.ttf'),
       _mathFile ??= await rootBundle.load('assets/math/WaraqatiMath.ttf'),
       quran ? await QuranShapes.load() : null,
+      slanted
+          ? _slantedFile ??= await rootBundle.load(
+              'assets/pdf/TimesItalic-700.ttf',
+            )
+          : null,
     );
   }
 
   static Future<PdfFontFiles> forPaper(ExamDraft paper) {
     final text = jsonEncode(paper.toJson());
-    return load(paper.style.font, [
-      for (final font in PrintFont.values)
-        if (text.contains('[[@${font.name}:') ||
-            paper.style.headerFont.font == font ||
-            paper.style.footerFont.font == font)
-          font,
-    ], text.contains('$equationOpen${QuranRef.prefix}'));
+    return load(
+      paper.style.font,
+      [
+        for (final font in PrintFont.values)
+          if (text.contains('[[@${font.name}:') ||
+              paper.style.headerFont.font == font ||
+              paper.style.footerFont.font == font)
+            font,
+      ],
+      text.contains('$equationOpen${QuranRef.prefix}'),
+      paper.style.slanted,
+    );
   }
 
   static Future<_FamilyFiles> _family(PrintFont font) async {
@@ -99,7 +115,12 @@ class PdfFontFiles {
   final QuranShapes? _quran;
 
   PdfFonts attach(PdfDocument document) => PdfFonts(
-    _main.attach(document),
+    _slanted == null
+        ? _main.attach(document)
+        : FontFamily(
+            FontFace(PdfTtfFont(document, _main.regular), _main.marks[0]),
+            FontFace(PdfTtfFont(document, _slanted), _main.marks[1]),
+          ),
     {
       for (final MapEntry(:key, :value) in _others.entries)
         key: value.attach(document),

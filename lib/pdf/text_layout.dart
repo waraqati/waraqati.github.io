@@ -12,12 +12,19 @@ import 'pdf_fonts.dart';
 import 'quran_shapes.dart';
 
 class TextSpec {
-  const TextSpec(this.size, {this.bold = false});
+  const TextSpec(this.size, {this.bold = false, this.tight = false});
 
   final double size;
   final bool bold;
 
-  double get lineHeight => size * _heightFactor;
+  /// أسطر متقاربة، للورقة اللاتينية بلا تشكيل.
+  final bool tight;
+
+  double get lineHeight => size * (tight ? 1.24 : _heightFactor);
+  double get baseline => size * (tight ? 0.95 : _baselineFactor);
+
+  TextSpec weight({required bool bold}) =>
+      TextSpec(size, bold: bold, tight: tight);
 }
 
 const double _heightFactor = 1.62;
@@ -327,22 +334,14 @@ class TextLayout {
       while (last > start && all[last - 1].isSpace) {
         last--;
       }
-      out.add(_build(all.sublist(start, last), inks, boxes, words));
+      out.add(_build(all.sublist(start, last), inks, boxes, words, spec.tight));
       start = end;
       while (start < all.length && all[start].isSpace) {
         start++;
       }
     }
     return out.isEmpty
-        ? [
-            TextLine._(
-              spec.lineHeight,
-              spec.size * _baselineFactor,
-              0,
-              const [],
-              const [],
-            ),
-          ]
+        ? [TextLine._(spec.lineHeight, spec.baseline, 0, const [], const [])]
         : out;
   }
 
@@ -351,6 +350,7 @@ class TextLayout {
     List<_Ink> inks,
     Map<int, MathBox> boxes,
     Map<int, QuranWord> words,
+    bool tight,
   ) {
     final formulas = <_Formula>[];
     var up = 0.0;
@@ -448,9 +448,10 @@ class TextLayout {
       x += advance * ink.size;
     }
     flush();
-    final baseline = math.max(tallest * _baselineFactor, up);
+    final spec = TextSpec(tallest, tight: tight);
+    final baseline = math.max(spec.baseline, up);
     return TextLine._(
-      baseline + math.max(tallest * (_heightFactor - _baselineFactor), down),
+      baseline + math.max(spec.lineHeight - spec.baseline, down),
       baseline,
       x,
       [...pieces, ...marks],

@@ -134,6 +134,9 @@ class _BranchView extends StatelessWidget {
         ? BranchType.free.label
         : branch.prompt.trim().isEmpty
         ? labels.defaultPrompt(branch.type)
+        // «-» تعني بلا صيغة مطبوعة، فيُعرض النوع.
+        : branch.prompt.trim() == '-'
+        ? branch.type.label
         : branch.prompt.trim();
     final marks = letter == null ? null : editor.scheme.branch(branch);
     final notes = [

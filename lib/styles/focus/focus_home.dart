@@ -15,6 +15,7 @@ import '../../widgets/palm_mark.dart';
 import 'new_paper_screen.dart';
 import 'paper_card.dart';
 import 'search_screen.dart';
+import 'templates_screen.dart';
 import 'subject_tile.dart';
 
 void _push(BuildContext context, Widget screen) {
@@ -332,7 +333,11 @@ class _BottomActions extends StatelessWidget {
                 () => _push(context, const SearchScreen()),
               ),
               const SizedBox(width: 8),
-              action(Icons.dashboard_customize_outlined, 'قوالب'),
+              action(
+                Icons.dashboard_customize_outlined,
+                'قوالب',
+                () => _push(context, const TemplatesScreen()),
+              ),
               const SizedBox(width: 8),
               action(Icons.upload_file_outlined, 'استيراد'),
             ],
