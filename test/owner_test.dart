@@ -7,7 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:waraqati/screens/owner_screen.dart';
+import 'package:waraqati/state/cloud.dart';
 import 'package:waraqati/state/owner.dart';
+import 'package:waraqati/state/papers_store.dart';
 import 'package:waraqati/state/subscriber.dart';
 
 void main() {
@@ -70,6 +72,20 @@ void main() {
         providers: [
           ChangeNotifierProvider(create: (_) => Subscriber(prefs)),
           ChangeNotifierProvider(
+            create: (_) => Cloud(
+              prefs,
+              PapersStore(prefs),
+              client: MockClient(
+                (request) async => http.Response(
+                  request.url.path.endsWith('/token')
+                      ? '{"id_token":"T","refresh_token":"R","expires_in":"3600"}'
+                      : '[{"readTime":"x"}]',
+                  200,
+                ),
+              ),
+            ),
+          ),
+          ChangeNotifierProvider(
             create: (_) =>
                 Owner(prefs, client: client, google: (_) async => google ?? ''),
           ),
@@ -116,6 +132,25 @@ void main() {
     final (prefs, _) = await pump(tester, read: 403);
     await login(tester, 'right');
     expect(find.textContaining('لا يفتح القائمة'), findsOneWidget);
+    expect(prefs.getString('waraqati_exams.owner'), isNull);
+  });
+
+  const account = {
+    'waraqati_exams.cloud':
+        '{"uid":"u","email":"boss@gmail.com","refresh":"R","cursor":"",'
+        '"papers":{},"images":[]}',
+  };
+
+  testWidgets('من دخل بحسابه تُفتح له القائمة بلا دخول ثان', (tester) async {
+    final (prefs, _) = await pump(tester, saved: account);
+    expect(find.text('ali@gmail.com'), findsOneWidget);
+    expect(prefs.getString('waraqati_exams.owner'), 'R');
+  });
+
+  testWidgets('مدرس آخر داخل بحسابه لا يرى القائمة', (tester) async {
+    final (prefs, _) = await pump(tester, saved: account, read: 403);
+    expect(find.textContaining('لا يفتح القائمة'), findsOneWidget);
+    expect(find.text('ali@gmail.com'), findsNothing);
     expect(prefs.getString('waraqati_exams.owner'), isNull);
   });
 

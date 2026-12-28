@@ -171,6 +171,21 @@ class Cloud extends ChangeNotifier {
     'Google sign-in failed. Try again shortly',
   );
 
+  /// دخول هذا الحساب نفسه، لشاشة المالك. null إن تعذّر.
+  Future<Map<String, dynamic>?> session() async {
+    if (!signedIn) return null;
+    try {
+      await _authorize();
+    } on _Stop {
+      return null;
+    }
+    return {
+      'idToken': _token,
+      'refreshToken': _refresh,
+      'expiresIn': '${_tokenEnd.difference(DateTime.now()).inSeconds}',
+    };
+  }
+
   /// يخرج. [removeHere] يحذف من الجهاز ما وصل إلى الحساب فقط.
   Future<void> signOut({bool removeHere = false}) async {
     _timer?.cancel();

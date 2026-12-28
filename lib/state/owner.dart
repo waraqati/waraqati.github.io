@@ -87,6 +87,10 @@ class Owner extends ChangeNotifier {
     return _enter(reply);
   }
 
+  /// من دخل بحسابه في التطبيق لا يدخل ثانية. القواعد تقرر إن كان المالك.
+  Future<List<SubscriberEntry>> enterWith(Map<String, dynamic> session) =>
+      _enter(session);
+
   Future<List<SubscriberEntry>> _enter(Map<String, dynamic> reply) async {
     _keep('${reply['idToken']}', '${reply['expiresIn']}');
     final list = await _read();

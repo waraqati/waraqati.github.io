@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../app/theme.dart';
+import '../state/cloud.dart';
 import '../state/google_door.dart'
     if (dart.library.js_interop) '../state/google_door_web.dart';
 import '../state/owner.dart';
@@ -42,7 +43,10 @@ class _OwnerScreenState extends State<OwnerScreen> {
     _google = widget.google ?? googleDoorOpens;
     if (_owner.signedIn) {
       unawaited(_run(_reload));
-    } else if (_google) {
+      return;
+    }
+    if (context.read<Cloud>().signedIn) unawaited(_run(_enterFromCloud));
+    if (_google) {
       unawaited(
         prepareGoogleDoor().catchError(
           (Object error) => debugPrint('google door missing: $error'),
@@ -73,6 +77,12 @@ class _OwnerScreenState extends State<OwnerScreen> {
       _busy = false;
       if (mounted) setState(() {});
     }
+  }
+
+  Future<void> _enterFromCloud() async {
+    final session = await context.read<Cloud>().session();
+    // عند التعذّر يبقى الدخول العادي أمامه.
+    if (session != null) _list = await _owner.enterWith(session);
   }
 
   Future<void> _reload() async => _list = await _owner.load();
