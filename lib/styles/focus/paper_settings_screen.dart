@@ -4,6 +4,7 @@ import '../../app/ui_lang.dart';
 import '../../app/theme.dart';
 import '../../models/exam.dart';
 import '../../models/exam_labels.dart';
+import '../../models/paper_look.dart';
 import '../../models/mark_scheme.dart';
 import '../../models/print_style.dart';
 import '../../models/subject.dart';
@@ -11,6 +12,7 @@ import '../../state/paper_editor.dart';
 import '../../widgets/bound_field.dart';
 import '../../widgets/centered_body.dart';
 import '../../widgets/pickers.dart';
+import 'looks_screen.dart';
 
 enum PaperSection { header, font, footer, advanced }
 
@@ -131,6 +133,7 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _lookTile(),
         _section(
           PaperSection.header,
           Icons.vertical_align_top,
@@ -196,6 +199,46 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
         ),
       ],
     );
+  }
+
+  Widget _lookTile() => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Material(
+      color: AppColors.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: AppColors.line),
+      ),
+      child: ListTile(
+        minTileHeight: 68,
+        leading: Icon(Icons.auto_awesome_outlined, color: accentOf(context)),
+        title: Text(
+          say('نمط الورقة', 'Paper style'),
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+        ),
+        subtitle: Text(
+          PaperLook.of(_paper)?.label ??
+              say('مخصص. اختر نمطاً جاهزاً', 'Custom. Pick a ready style'),
+          style: TextStyle(color: AppColors.muted),
+        ),
+        trailing: Icon(Icons.chevron_right, color: AppColors.muted),
+        onTap: _chooseLook,
+      ),
+    ),
+  );
+
+  Future<void> _chooseLook() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final look = await Navigator.of(context).push(
+      MaterialPageRoute<PaperLook>(
+        builder: (_) => Theme(
+          data: Theme.of(context),
+          child: LooksScreen(current: PaperLook.of(_paper)),
+        ),
+      ),
+    );
+    if (look != null) _editor.edit(() => look.apply(_paper));
   }
 
   /// قسم مطوي يعرض قيمته. فتح قسم يطوي الآخر، فتبقى الشاشة قصيرة.

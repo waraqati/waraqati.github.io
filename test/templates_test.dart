@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:waraqati/app/app.dart';
 import 'package:waraqati/models/exam.dart';
 import 'package:waraqati/models/exam_table.dart';
 import 'package:waraqati/models/mark_scheme.dart';
+import 'package:waraqati/models/paper_look.dart';
 import 'package:waraqati/models/paper_templates.dart';
 import 'package:waraqati/models/print_style.dart';
 import 'package:waraqati/models/subject.dart';
@@ -43,6 +45,33 @@ void main() {
             expect(spot.area.left, greaterThanOrEqualTo(0));
           }
         }
+      }
+    }
+  });
+
+  test('النمط يغيّر الشكل وحده، ويُعرف بعد الحفظ', () {
+    for (final look in PaperLook.values) {
+      expect(File('assets/looks/${look.name}.png').existsSync(), isTrue);
+      for (final language in ['ar', 'en']) {
+        final paper = paperTemplates[3].build()
+          ..language = language
+          ..school = 'مدرستي'
+          ..style.authority = 'الجهة'
+          ..style.footerText = 'بالنجاح'
+          ..style.studentLine = false;
+        final before = paper.questions.map((q) => q.toJson()).toString();
+        look.apply(paper);
+        expect(paper.questions.map((q) => q.toJson()).toString(), before);
+        expect(paper.school, 'مدرستي');
+        expect(paper.style.authority, 'الجهة');
+        expect(paper.style.footerText, 'بالنجاح');
+        expect(paper.style.studentLine, isFalse);
+        final back = ExamDraft.fromJson(
+          jsonDecode(jsonEncode(paper.toJson())) as Map<String, dynamic>,
+        );
+        expect(PaperLook.of(back), look);
+        back.style.border = !back.style.border;
+        expect(PaperLook.of(back), isNull);
       }
     }
   });
