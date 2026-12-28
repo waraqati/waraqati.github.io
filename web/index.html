@@ -11,7 +11,22 @@
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="manifest" href="manifest.json">
   <title>ورقتي</title>
-  <style>html, body { background: #FFFFFF; } html.dark, html.dark body { background: #131917; }</style>
+  <style>html, body { background: #FFFFFF; } html.dark, html.dark body { background: #131917; }
+    #load { position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 14px; padding: 24px;
+      font: 16px/1.7 system-ui, sans-serif; color: #47534E; text-align: center; }
+    #load img { width: 84px; height: 84px; border-radius: 20px; }
+    #load b { font-size: 24px; color: #0F5A46; }
+    #load-track { width: 220px; max-width: 80vw; height: 8px; overflow: hidden;
+      border-radius: 4px; background: #E3EBE7; }
+    #load-bar { width: 2%; height: 100%; background: #0F5A46; border-radius: 4px;
+      transition: width .3s; }
+    #load button { min-height: 48px; padding: 0 28px; border: 0; cursor: pointer;
+      border-radius: 24px; background: #0F5A46; color: #fff; font: inherit; }
+    #load [hidden] { display: none; }
+    .dark #load { color: #B7C4BE; } .dark #load b { color: #8FD0B8; }
+    .dark #load-track { background: #26302C; } .dark #load-bar { background: #8FD0B8; }
+  </style>
   <script>
     // خلفية داكنة قبل أن يفتح التطبيق، لمن اختار المظهر الليلي.
     try {
@@ -24,6 +39,13 @@
   </script>
 </head>
 <body>
+  <div id="load" role="status">
+    <img src="icons/Icon-192.png" alt="">
+    <b>ورقتي</b>
+    <div id="load-track"><div id="load-bar"></div></div>
+    <span id="load-note">جارٍ فتح ورقتي…</span>
+    <button id="load-again" type="button" hidden>حاول مرة ثانية</button>
+  </div>
   <!-- عارض PDF من ملفات الموقع نفسه، بلا خادم خارجي -->
   <script>window.dartPdfJsBaseUrl = new URL("pdfjs/", document.baseURI).href;</script>
   <script src="flutter_bootstrap.js" async></script>
