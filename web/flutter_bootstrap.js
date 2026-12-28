@@ -76,6 +76,7 @@
       say('الإنترنت بطيء الآن. لا تغلق الصفحة، التطبيق يُحمَّل');
     }, 9000);
     try {
+      await window.waraqatiRestore;
       var main = build.builds[0].mainJsPath;
       var results = await Promise.all([
         engine(),

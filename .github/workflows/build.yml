@@ -48,6 +48,8 @@ jobs:
           # اسم لكل محاولة، وإلا تعارضت إعادة التشغيل مع ملف المحاولة الأولى.
           name: github-pages-${{ github.run_attempt }}
           path: build/web
+          # فيه .well-known، إثبات أن تطبيق أندرويد والموقع لصاحب واحد.
+          include-hidden-files: true
       - id: deploy
         uses: actions/deploy-pages@v5
         with:

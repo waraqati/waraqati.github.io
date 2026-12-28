@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bar">#FFFFFF</color>
+    <style name="Shell" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@color/bar</item>
+    </style>
+    <string name="asset_statements" translatable="false">
+        [{\"relation\": [\"delegate_permission/common.handle_all_urls\"],
+          \"target\": {\"namespace\": \"web\", \"site\": \"https://waraqati.github.io\"}}]
+    </string>
+</resources>

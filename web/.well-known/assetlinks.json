@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.waraqati.exams",
+    "sha256_cert_fingerprints": ["54:CF:7C:3E:8B:4E:DF:B5:64:4A:CB:3D:F4:31:A2:00:58:21:89:CB:5D:16:06:5E:D7:E7:16:5D:4F:7A:35:ED"]
+  }
+}]

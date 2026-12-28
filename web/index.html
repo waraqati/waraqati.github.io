@@ -48,6 +48,35 @@
   </div>
   <!-- عارض PDF من ملفات الموقع نفسه، بلا خادم خارجي -->
   <script>window.dartPdfJsBaseUrl = new URL("pdfjs/", document.baseURI).href;</script>
+  <script>
+    // أوراق النسخة القديمة من تطبيق أندرويد، تصل مرة واحدة بعد # في الرابط.
+    window.waraqatiRestore = (async function () {
+      var at = location.hash.indexOf('restore=');
+      if (at < 0) return;
+      var packed = location.hash.slice(at + 8);
+      history.replaceState(null, '', location.pathname + location.search);
+      var done = 'waraqati.restored';
+      try {
+        if (localStorage.getItem(done)) return;
+        var bytes = Uint8Array.from(
+          atob(packed.replace(/-/g, '+').replace(/_/g, '/')),
+          function (c) { return c.charCodeAt(0); });
+        var stream = new Blob([bytes]).stream()
+          .pipeThrough(new DecompressionStream('gzip'));
+        var old = JSON.parse(await new Response(stream).text());
+        for (var key in old) {
+          // ما على الجهاز أحدث، فلا نكتب فوقه.
+          if (/^flutter\.waraqati_exams\.(paper\.|template\.|last_)/.test(key) &&
+              typeof old[key] === 'string' && localStorage.getItem(key) === null) {
+            localStorage.setItem(key, JSON.stringify(old[key]));
+          }
+        }
+        localStorage.setItem(done, '1');
+      } catch (error) {
+        console.error('restore failed', error);
+      }
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
