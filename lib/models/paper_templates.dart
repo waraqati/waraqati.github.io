@@ -284,7 +284,7 @@ final List<PaperTemplate> paperTemplates = [
     id: 'answer_on_paper',
     look: true,
     name: 'الإجابة على الورقة',
-    note: 'أسطر منقطة تحت كل سؤال ودائرة لكل درجة، للمراحل الأولى',
+    note: 'أسطر منقطة تحت كل سؤال ودائرة لكل درجة، لأي صف',
     build: () => _paper(
       total: 40,
       style: PrintStyle(
@@ -400,8 +400,8 @@ final List<PaperTemplate> paperTemplates = [
   ),
   PaperTemplate(
     id: 'primary',
-    name: 'ابتدائية بخط كبير',
-    note: 'خط 20 وأسئلة قصيرة: صح وخطأ وفراغات، والحل على الورقة',
+    name: 'خط كبير وأسئلة قصيرة',
+    note: 'لأي صف: صح وخطأ وفراغات بخط 20، والحل على الورقة',
     look: true,
     build: () => _paper(
       total: 10,
