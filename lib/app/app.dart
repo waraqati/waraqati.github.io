@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../images/paper_images.dart';
 import 'ui_lang.dart';
+import '../state/cloud.dart';
 import '../state/home_controller.dart';
 import '../state/owner.dart';
 import '../state/papers_store.dart';
@@ -39,6 +40,10 @@ class WaraqatiRoot extends StatelessWidget {
           }
           return store;
         },
+      ),
+      ChangeNotifierProvider<Cloud>(
+        lazy: false,
+        create: (context) => Cloud(prefs, context.read<PapersStore>()),
       ),
     ],
     child: const WaraqatiApp(),
@@ -75,6 +80,15 @@ class _WaraqatiAppState extends State<WaraqatiApp> with WidgetsBindingObserver {
   AppPalette get _palette => _look.palette(
     WidgetsBinding.instance.platformDispatcher.platformBrightness,
   );
+
+  /// عند العودة نجلب ما عُدّل على جهاز آخر، وعند الخروج نرفع ما بقي.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.hidden) {
+      unawaited(context.read<Cloud>().sync());
+    }
+  }
 
   @override
   void didChangePlatformBrightness() => _apply();

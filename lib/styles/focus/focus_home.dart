@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../app/theme.dart';
 import '../../models/arabic_text.dart';
 import '../../models/subject.dart';
+import '../../screens/cloud_sheet.dart';
 import '../../screens/settings_screen.dart';
 import '../../state/home_controller.dart';
 import '../../state/papers_store.dart';
@@ -242,6 +243,7 @@ class _RecentPapers extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 4),
+        const CloudInvite(),
         if (store.unreadable > 0)
           Padding(
             padding: EdgeInsets.only(bottom: 8),

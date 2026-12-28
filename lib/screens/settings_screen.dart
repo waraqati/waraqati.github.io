@@ -9,10 +9,12 @@ import '../app/appearance.dart';
 import '../app/theme.dart';
 import '../widgets/centered_body.dart';
 import '../widgets/notify.dart';
+import '../state/cloud.dart';
 import '../state/owner.dart';
 import '../state/subscriber.dart';
 import 'about_screen.dart';
 import 'appearance_screen.dart';
+import 'cloud_sheet.dart';
 import 'email_sheet.dart';
 import 'owner_screen.dart';
 
@@ -73,6 +75,28 @@ class SettingsScreen extends StatelessWidget {
                             builder: (_) => const OwnerScreen(),
                           ),
                         ),
+                      ),
+                      const Divider(),
+                    ],
+                    if (cloudAvailable) ...[
+                      ListTile(
+                        minTileHeight: 64,
+                        leading: Icon(
+                          Icons.cloud_outlined,
+                          color: AppColors.primary,
+                        ),
+                        title: const Text('حفظ أوراقي في حسابي'),
+                        subtitle: Text(
+                          context.watch<Cloud>().signedIn
+                              ? context.watch<Cloud>().summary
+                              : 'بحساب Google، وتجدها على أي جهاز',
+                          style: TextStyle(color: AppColors.muted),
+                        ),
+                        trailing: Icon(
+                          Icons.chevron_right,
+                          color: AppColors.muted,
+                        ),
+                        onTap: () => showCloudSheet(context),
                       ),
                       const Divider(),
                     ],

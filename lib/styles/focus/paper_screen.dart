@@ -9,6 +9,7 @@ import '../../app/appearance.dart';
 import '../../app/theme.dart';
 import '../../models/exam.dart';
 import '../../models/exam_labels.dart';
+import '../../state/cloud.dart';
 import '../../state/paper_editor.dart';
 import '../../state/papers_store.dart';
 import '../../widgets/centered_body.dart';
@@ -49,6 +50,7 @@ class _PaperScreenState extends State<PaperScreen> {
   void initState() {
     super.initState();
     _open++;
+    _cloud.startEditing();
     // لا يُبلَّغ أحد أثناء البناء.
     WidgetsBinding.instance.addPostFrameCallback((_) => _language());
     _editor.addListener(_language);
@@ -70,8 +72,11 @@ class _PaperScreenState extends State<PaperScreen> {
     _open--;
     _lifecycle.dispose();
     _editor.dispose();
+    _cloud.stopEditing();
     super.dispose();
   }
+
+  late final Cloud _cloud = context.read<Cloud>();
 
   /// كم ورقة مفتوحة الآن.
   static int _open = 0;

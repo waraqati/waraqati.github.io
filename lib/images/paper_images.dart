@@ -43,6 +43,12 @@ abstract final class PaperImages {
     return (id, height / width);
   }
 
+  /// صورة جاءت من حساب المدرس بمعرّفها نفسه.
+  static Future<void> restore(String id, Uint8List jpg) async {
+    await files.put(id, jpg);
+    _remember(id, jpg);
+  }
+
   static Uint8List? cached(String id) => _memory[id];
 
   /// null إن لم تكن الصورة على هذا الجهاز.

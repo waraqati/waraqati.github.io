@@ -7,7 +7,9 @@ import 'package:provider/provider.dart';
 
 import '../app/ui_lang.dart';
 import '../app/theme.dart';
+import '../state/cloud.dart';
 import '../state/subscriber.dart';
+import 'cloud_sheet.dart';
 
 /// قناة نافذة الحسابات في أندرويد. النظام يعرضها، والتطبيق لا يرى إلا
 /// الحساب الذي يختاره المدرس، بلا أي صلاحية.
@@ -51,6 +53,8 @@ class _EmailSheetState extends State<_EmailSheet> {
   );
   final FocusNode _focus = FocusNode();
   String? _problem;
+
+  late final bool _google = cloudAvailable && !context.read<Cloud>().signedIn;
 
   static bool get _android =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -123,12 +127,30 @@ class _EmailSheetState extends State<_EmailSheet> {
             style: TextStyle(fontSize: 14, height: 1.7, color: AppColors.muted),
           ),
           const SizedBox(height: 16),
+          if (_google) ...[
+            GoogleButton(onDone: () => Navigator.of(context).pop(true)),
+            const SizedBox(height: 8),
+            Text(
+              say(
+                'بلا كتابة، وتُحفظ أوراقك في حسابك أيضاً. $cloudNote',
+                'No typing, and your papers are saved too. $cloudNote',
+              ),
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.6,
+                color: AppColors.muted,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(say('أو اكتب إيميلك فقط', 'Or just type your email')),
+            const SizedBox(height: 14),
+          ],
           TextField(
             controller: _text,
             focusNode: _focus,
             selectAllOnFocus: false,
             onEditingComplete: () {},
-            autofocus: !_android,
+            autofocus: !_android && !_google,
             textDirection: TextDirection.ltr,
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.done,
@@ -159,7 +181,10 @@ class _EmailSheetState extends State<_EmailSheet> {
             ),
           ],
           const SizedBox(height: 14),
-          FilledButton(onPressed: _submit, child: Text(widget.action)),
+          if (_google)
+            OutlinedButton(onPressed: _submit, child: Text(widget.action))
+          else
+            FilledButton(onPressed: _submit, child: Text(widget.action)),
         ],
       ),
     ),

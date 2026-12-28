@@ -171,6 +171,16 @@ class PapersStore extends ChangeNotifier {
     return true;
   }
 
+  /// ورقة جاءت من حساب المدرس، بتاريخها كما هو.
+  Future<bool> adopt(ExamDraft paper) async {
+    if (!await _write('$_paperKey${paper.id}', jsonEncode(paper.toJson()))) {
+      return false;
+    }
+    _papers[paper.id] = paper;
+    notifyListeners();
+    return true;
+  }
+
   PrintStyle _lastStyle(String tail) {
     try {
       final own = _prefs.getString('$_styleKey$tail');

@@ -1,4 +1,4 @@
-// دخول المالك بحساب Google. يُبنى إلى web/owner_login.js:
+// الدخول بحساب Google، للمالك ولحفظ الأوراق. يُبنى إلى web/owner_login.js:
 //   npm i firebase@13.5.1 esbuild
 //   npx esbuild main.js --bundle --minify --format=iife --outfile=../../web/owner_login.js
 import { initializeApp } from 'firebase/app';
@@ -21,7 +21,10 @@ auth.languageCode = 'ar';
 
 window.waraqatiOwnerLogin = async (email) => {
   const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ login_hint: email });
+  // بلا إيميل: يختار المدرس من حساباته المفتوحة.
+  provider.setCustomParameters(
+    email ? { login_hint: email } : { prompt: 'select_account' },
+  );
   try {
     const { user } = await signInWithPopup(auth, provider);
     return JSON.stringify({
