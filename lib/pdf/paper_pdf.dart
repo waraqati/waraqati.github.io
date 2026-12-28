@@ -486,7 +486,7 @@ class _PaperBuilder {
             ? _hint('اسم المدرسة', 'School name')
             : paper.school,
       ),
-      ('الصف', 'Class', paper.grade),
+      ('الصف', 'Class', labels.grade(paper.grade)),
     ]);
     final last = column([
       ('المادة', 'Subject', labels.subject(paper.subject)),

@@ -1,21 +1,35 @@
+import '../app/ui_lang.dart';
+
 /// خطوط الورقة المطبوعة. اسم القيمة يُحفظ في التخزين، فلا يُغيَّر.
 enum PrintFont {
   cairo('كايرو', 'Cairo'),
   naskh('نسخ', 'Naskh'),
   amiri('أميري', 'Amiri'),
-  tajawal('تجوال', 'Tajawal');
+  tajawal('تجوال', 'Tajawal'),
+  times('نيو رومان', 'Times', arabic: PrintFont.naskh),
+  arial('أريال', 'Arial', arabic: PrintFont.almarai),
+  almarai('المراعي', 'Almarai'),
+  scheherazade('شهرزاد', 'Scheherazade'),
+  kufi('كوفي', 'Kufi'),
+  ruqaa('رقعة', 'Ruqaa');
 
-  const PrintFont(this.label, this.file);
-  final String label;
+  const PrintFont(this._ar, this.file, {this.arabic});
+  final String _ar;
   final String file;
+
+  /// خط لاتيني بلا حروف عربية، فتأتي العربية من هذا الخط.
+  final PrintFont? arabic;
+  String get label => say(_ar, this == times ? 'Times Roman' : file);
 }
 
 enum QuestionNumbering {
-  short('س1'),
-  long('السؤال الأول');
+  short('س1', 'Q1'),
+  long('السؤال الأول', 'Question 1');
 
-  const QuestionNumbering(this.label);
-  final String label;
+  const QuestionNumbering(this._ar, this._en);
+  final String _ar;
+  final String _en;
+  String get label => say(_ar, _en);
 }
 
 /// خط الترويسة أو التذييل وحده. القيمة null تتبع خط الأسئلة.

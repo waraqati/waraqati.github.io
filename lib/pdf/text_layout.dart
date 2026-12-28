@@ -425,7 +425,10 @@ class TextLayout {
       }
       tallest = math.max(tallest, ink.size);
       final advance = next.advance(rune);
-      final main = fonts.family(ink.font).weight(bold: ink.bold);
+      // التشكيل من خط حرفه نفسه، فقد يأتي الحرف من خط مرافق.
+      final main = next.anchors == null
+          ? fonts.family(ink.font).weight(bold: ink.bold)
+          : next;
       for (final (mark, dx, dy) in main.anchors!.place(
         rune,
         advance,

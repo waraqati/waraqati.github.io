@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/ui_lang.dart';
 import '../app/theme.dart';
+import '../math/equation_names.dart';
 import '../math/equations.dart';
 import '../math/math_parser.dart';
 import '../math/math_view.dart';
@@ -119,13 +121,21 @@ class _EquationScreenState extends State<EquationScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(widget.source == null ? 'معادلة جديدة' : 'تعديل المعادلة'),
+      title: Text(
+        widget.source == null
+            ? say('معادلة جديدة', 'New equation')
+            : say('تعديل المعادلة', 'Edit equation'),
+      ),
       actions: [
         Padding(
           padding: const EdgeInsetsDirectional.only(end: 12),
           child: FilledButton(
             onPressed: _done,
-            child: Text(widget.source == null ? 'إدراج' : 'تم'),
+            child: Text(
+              widget.source == null
+                  ? say('إدراج', 'Insert')
+                  : say('تم', 'Done'),
+            ),
           ),
         ),
       ],
@@ -144,6 +154,7 @@ class _EquationScreenState extends State<EquationScreen> {
                 children: [
                   _preview(),
                   _input(),
+                  _modes(),
                   _tabs(palettes, tab),
                   Expanded(child: _keys(palettes[tab])),
                 ],
@@ -171,7 +182,10 @@ class _EquationScreenState extends State<EquationScreen> {
     child: Center(
       child: _text.text.trim().isEmpty
           ? Text(
-              'اختر رمزاً من الأسفل، أو اكتب بالكيبورد',
+              say(
+                'اختر رمزاً من الأسفل، أو اكتب بالكيبورد',
+                'Pick a symbol below, or type',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.muted),
             )
@@ -210,13 +224,13 @@ class _EquationScreenState extends State<EquationScreen> {
         ),
         const SizedBox(width: 8),
         IconButton.filledTonal(
-          tooltip: 'الخانة التالية',
+          tooltip: say('الخانة التالية', 'Next box'),
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: () => _set(EquationInput.next(_text.value)),
           icon: const Icon(Icons.keyboard_tab),
         ),
         IconButton(
-          tooltip: 'مسح',
+          tooltip: say('مسح', 'Delete'),
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: () => _set(TextEditingValue.empty),
           icon: const Icon(Icons.clear),
@@ -225,31 +239,46 @@ class _EquationScreenState extends State<EquationScreen> {
     ),
   );
 
+  /// الوضعان ظاهران معاً، فلا يظن المدرس أن أحدهما غير موجود.
+  Widget _modes() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+    child: SegmentedButton<bool>(
+      showSelectedIcon: false,
+      style: SegmentedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+      segments: [
+        ButtonSegment(
+          value: false,
+          icon: const Icon(Icons.functions, size: 18),
+          label: _modeName(say('رياضيات وفيزياء', 'Maths, physics')),
+        ),
+        ButtonSegment(
+          value: true,
+          icon: const Icon(Icons.science_outlined, size: 18),
+          label: _modeName(say('كيمياء', 'Chemistry')),
+        ),
+      ],
+      selected: {_chemistry},
+      onSelectionChanged: (chosen) => setState(() {
+        _chemistry = chosen.first;
+        _tab = 0;
+      }),
+    ),
+  );
+
+  Widget _modeName(String text) =>
+      FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1));
+
   Widget _tabs(List<MathPalette> palettes, int tab) => SizedBox(
     height: 60,
     child: ListView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: FilterChip(
-            label: const Text('كيمياء'),
-            avatar: _chemistry
-                ? null
-                : const Icon(Icons.science_outlined, size: 18),
-            selected: _chemistry,
-            onSelected: (v) => setState(() {
-              _chemistry = v;
-              _tab = 0;
-            }),
-          ),
-        ),
         for (var i = 0; i < palettes.length; i++)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: ChoiceChip(
-              label: Text(palettes[i].title),
+              label: Text(mathName(palettes[i].title)),
               selected: i == tab,
               showCheckmark: false,
               selectedColor: accentOf(context),
@@ -277,7 +306,7 @@ class _EquationScreenState extends State<EquationScreen> {
     itemBuilder: (context, i) {
       final key = palette.keys[i];
       return Tooltip(
-        message: key.name ?? key.insert,
+        message: mathName(key.name ?? key.insert),
         child: Material(
           color: palette.wide ? AppColors.surface : AppColors.tint,
           shape: RoundedRectangleBorder(
@@ -297,7 +326,7 @@ class _EquationScreenState extends State<EquationScreen> {
                 children: [
                   if (palette.wide)
                     Text(
-                      key.name ?? '',
+                      mathName(key.name ?? ''),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 13, color: AppColors.muted),

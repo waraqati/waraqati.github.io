@@ -24,7 +24,9 @@ class RichLabel extends StatelessWidget {
         decoration: s.underline ? TextDecoration.underline : null,
         color: s.color == null ? null : AppColors.print(s.color!),
         fontFamily: s.font == null ? null : PrintFonts.family(s.font!),
-        fontFamilyFallback: PrintFonts.fallback,
+        fontFamilyFallback: s.font == null
+            ? PrintFonts.fallback
+            : PrintFonts.fallbackOf(s.font!),
       );
       final parts = run.split(equationMark);
       for (var i = 0; i < parts.length; i++) {

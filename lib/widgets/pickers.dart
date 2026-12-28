@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../app/ui_lang.dart';
 import '../app/theme.dart';
 import '../models/exam.dart';
 import '../models/exam_labels.dart';
@@ -88,7 +89,7 @@ Future<T?> pickOne<T>(
 Future<double?> pickTotal(BuildContext context, double? current) =>
     pickOne<double>(
       context,
-      title: 'درجة الامتحان',
+      title: say('درجة الامتحان', 'Exam total'),
       values: [
         for (final v in {
           0.0,
@@ -101,24 +102,25 @@ Future<double?> pickTotal(BuildContext context, double? current) =>
       current: current ?? 0,
     );
 
-String totalLabel(double? value) =>
-    value == null || value == 0 ? 'بلا درجة' : 'من ${formatNumber(value)}';
+String totalLabel(double? value) => value == null || value == 0
+    ? say('بلا درجة', 'No total')
+    : '${say('من', 'Out of')} ${formatNumber(value)}';
 
 Future<String?> pickGrade(BuildContext context, String current) async {
   const other = '\u0000';
   final picked = await pickOne<String>(
     context,
-    title: 'الصف',
+    title: say('الصف', 'Class'),
     values: [
       if (current.isNotEmpty && !kGrades.contains(current)) current,
       ...kGrades,
     ],
-    label: (grade) => grade,
+    label: gradeName,
     current: current,
     footer: (sheet) => ListTile(
       minTileHeight: 52,
       leading: Icon(Icons.edit_outlined, color: accentOf(context)),
-      title: const Text('صف آخر…'),
+      title: Text(say('صف آخر…', 'Another class…')),
       onTap: () => Navigator.of(sheet).pop(other),
     ),
   );
@@ -152,20 +154,22 @@ class _GradeDialogState extends State<_GradeDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('اسم الصف'),
+    title: Text(say('اسم الصف', 'Class name')),
     content: TextField(
       controller: _text,
       autofocus: true,
       maxLength: 40,
       onSubmitted: (_) => _done(),
-      decoration: const InputDecoration(hintText: 'مثل: الخامس العلمي أ'),
+      decoration: InputDecoration(
+        hintText: say('مثل: الخامس العلمي أ', 'e.g. Fifth Scientific A'),
+      ),
     ),
     actions: [
       TextButton(
         onPressed: () => Navigator.of(context).pop(),
-        child: const Text('إلغاء'),
+        child: Text(say('إلغاء', 'Cancel')),
       ),
-      FilledButton(onPressed: _done, child: const Text('تم')),
+      FilledButton(onPressed: _done, child: Text(say('تم', 'Done'))),
     ],
   );
 }

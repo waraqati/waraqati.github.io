@@ -88,7 +88,9 @@ class RichController extends TextEditingController {
         decoration: s.underline || active ? TextDecoration.underline : null,
         fontSize: sizeAt(i),
         fontFamily: s.font == null ? null : PrintFonts.family(s.font!),
-        fontFamilyFallback: PrintFonts.fallback,
+        fontFamilyFallback: s.font == null
+            ? PrintFonts.fallback
+            : PrintFonts.fallbackOf(s.font!),
       );
     }
 

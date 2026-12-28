@@ -1,3 +1,5 @@
+import '../app/ui_lang.dart';
+
 import 'dart:math' as math;
 
 import 'exam.dart';
@@ -39,15 +41,17 @@ class MarkScheme {
       if (need != null) {
         if (parts.any((p) => p == null || !_same(p * need, mark))) {
           problems[q.id] =
-              'السؤال فيه ترك، فدرجة كل فرع ينبغي أن تكون متساوية: '
+              '${say('السؤال فيه ترك، فدرجة كل فرع ينبغي أن تكون متساوية', 'With a choice, each branch should have equal marks')}: '
               '${formatNumber(_round(mark / need))}';
         }
       } else {
         final sum = parts.fold(0.0, (s, p) => s + (p ?? 0));
         if (!_same(sum, mark) || parts.contains(null)) {
-          problems[q.id] =
-              'مجموع الفروع ${formatNumber(_round(sum))}، '
-              'ودرجة السؤال ${formatNumber(mark)}';
+          problems[q.id] = say(
+            'مجموع الفروع ${formatNumber(_round(sum))}، '
+                'ودرجة السؤال ${formatNumber(mark)}',
+            'Branches add up to ${formatNumber(_round(sum))}, but the question is ${formatNumber(mark)}',
+          );
         }
       }
     }
@@ -62,13 +66,15 @@ class MarkScheme {
       if (total != null &&
           marks.any((m) => m == null || !_same(m * required, total))) {
         problem =
-            'الامتحان فيه ترك، فدرجة كل سؤال ينبغي أن تكون متساوية: '
+            '${say('الامتحان فيه ترك، فدرجة كل سؤال ينبغي أن تكون متساوية', 'With a choice, each question should have equal marks')}: '
             '${formatNumber(_round(total / required))}';
       }
     } else if (total != null && (!_same(sum, total) || marks.contains(null))) {
-      problem =
-          'مجموع الأسئلة ${formatNumber(_round(sum))}، '
-          'ودرجة الامتحان ${formatNumber(total)}';
+      problem = say(
+        'مجموع الأسئلة ${formatNumber(_round(sum))}، '
+            'ودرجة الامتحان ${formatNumber(total)}',
+        'Questions add up to ${formatNumber(_round(sum))}, but the exam is ${formatNumber(total)}',
+      );
     }
     return MarkScheme._(values, problems, total, _round(sum), problem);
   }

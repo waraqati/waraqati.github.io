@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 
+import '../../app/ui_lang.dart';
 import '../../app/theme.dart';
 import '../../models/arabic_text.dart';
 import '../../models/exam.dart';
@@ -14,6 +15,8 @@ import '../../models/exam_labels.dart';
 import '../../pdf/paper_pdf.dart';
 import '../../pdf/pdf_fonts.dart';
 import '../../screens/email_sheet.dart';
+import '../../state/gmail_door.dart'
+    if (dart.library.js_interop) '../../state/gmail_door_web.dart';
 import '../../state/paper_editor.dart';
 import '../../widgets/centered_body.dart';
 import '../../widgets/notify.dart';
@@ -139,7 +142,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
         .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
-    return name.isEmpty ? 'ورقة' : name;
+    return name.isEmpty ? say('ورقة', 'Paper') : name;
   }
 
   Future<void> _run(Future<Object?> Function(Uint8List bytes) action) async {
@@ -152,15 +155,43 @@ class _PreviewScreenState extends State<PreviewScreen> {
       await action(pdf.bytes);
     } on Object catch (error) {
       debugPrint('output failed: $error');
-      if (mounted) notify(context, 'تعذّر إكمال العملية على هذا الجهاز');
+      if (mounted)
+        notify(
+          context,
+          say(
+            'تعذّر إكمال العملية على هذا الجهاز',
+            'This could not be completed on this device',
+          ),
+        );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
+  Future<void> _gmail(Uint8List bytes) async {
+    final result = await sendByGmail(
+      bytes: bytes,
+      fileName: '$_fileName.pdf',
+      subject: _fileName,
+      body: say(
+        'السلام عليكم، مرفق نسخة من: $_fileName',
+        'Hello, please find attached: $_fileName',
+      ),
+    );
+    if (result == GmailResult.attachYourself && mounted) {
+      notify(
+        context,
+        say(
+          'نُزّل الملف وفُتح Gmail. أرفق الملف من التنزيلات ثم أرسل',
+          'The file is downloaded and Gmail is open. Attach it, then send',
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('المعاينة')),
+    appBar: AppBar(title: Text(say('المعاينة', 'Preview'))),
     backgroundColor: AppColors.tint,
     body: Column(
       children: [
@@ -177,14 +208,17 @@ class _PreviewScreenState extends State<PreviewScreen> {
   Widget _preview() {
     if (_failed) {
       return _Message(
-        text: 'تعذّر تجهيز الورقة.',
-        action: 'حاول مرة أخرى',
+        text: say('تعذّر تجهيز الورقة.', 'The paper could not be prepared.'),
+        action: say('حاول مرة أخرى', 'Try again'),
         onAction: _build,
       );
     }
     if (_imagesFailed && _pages.isEmpty) {
-      return const _Message(
-        text: 'تعذّر عرض الصورة على هذا الجهاز، لكن الورقة جاهزة للطباعة.',
+      return _Message(
+        text: say(
+          'تعذّر عرض الصورة على هذا الجهاز، لكن الورقة جاهزة للطباعة.',
+          'No preview on this device, but the paper is ready to print.',
+        ),
       );
     }
     if (_pages.isEmpty) {
@@ -229,14 +263,25 @@ class _PreviewScreenState extends State<PreviewScreen> {
   /// سطر يشرح النتيجة الفعلية للمدرس.
   String get _summary {
     final pdf = _pdf;
-    if (pdf == null) return 'جارٍ تجهيز الورقة…';
+    if (pdf == null) return say('جارٍ تجهيز الورقة…', 'Preparing the paper…');
+    final used = formatNumber(pdf.fontSize);
+    if (UiLang.english.value) {
+      final pages = pdf.pages == 1 ? 'One page' : '${pdf.pages} pages';
+      if (pdf.fontSize < _paper.fontSize) {
+        return '$pages, font reduced to $used';
+      }
+      if (_paper.onePage && pdf.pages > 1) {
+        return '$pages. It does not fit one page even at size '
+            '${formatNumber(_paper.style.minFontSize)}';
+      }
+      return '$pages at size $used';
+    }
     final pages = switch (pdf.pages) {
-      1 => 'صفحة واحدة',
+      1 => say('صفحة واحدة', 'One page'),
       2 => 'صفحتان',
       <= 10 => '${pdf.pages} صفحات',
       _ => '${pdf.pages} صفحة',
     };
-    final used = formatNumber(pdf.fontSize);
     if (pdf.fontSize < _paper.fontSize) {
       return '$pages، وصُغّر الخط إلى $used';
     }
@@ -264,7 +309,10 @@ class _PreviewScreenState extends State<PreviewScreen> {
             ),
             if (blank > 0)
               Text(
-                'لن يُطبع الفارغ: ${questionsCount(blank)}',
+                say(
+                  'لن يُطبع الفارغ: ${questionsCount(blank)}',
+                  'Empty questions will not print: $blank',
+                ),
                 style: TextStyle(
                   fontSize: 13,
                   height: 1.7,
@@ -273,12 +321,15 @@ class _PreviewScreenState extends State<PreviewScreen> {
               ),
             if ((_pdf?.lostImages ?? 0) > 0)
               Text(
-                'في الورقة صور غير موجودة على هذا الجهاز، ولن تُطبع.',
+                say(
+                  'في الورقة صور غير موجودة على هذا الجهاز، ولن تُطبع.',
+                  'Some images are not on this device and will not print.',
+                ),
                 style: TextStyle(fontSize: 13, color: AppColors.danger),
               ),
             if (missing.isNotEmpty)
               Text(
-                'رموز لا يدعمها خط الطباعة: ${missing.take(8).join(' ')}',
+                '${say('رموز لا يدعمها خط الطباعة', 'Symbols the font lacks')}: ${missing.take(8).join(' ')}',
                 style: TextStyle(
                   fontSize: 13,
                   height: 1.7,
@@ -287,9 +338,12 @@ class _PreviewScreenState extends State<PreviewScreen> {
               ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('صفحة واحدة', style: TextStyle(fontSize: 16)),
+              title: Text(
+                say('صفحة واحدة', 'One page'),
+                style: TextStyle(fontSize: 16),
+              ),
               subtitle: Text(
-                'يصغّر الخط حتى تتسع الورقة، ولا ينزل عن '
+                '${say('يصغّر الخط حتى تتسع الورقة، ولا ينزل عن', 'Shrinks the font to fit, not below')} '
                 '${formatNumber(_paper.style.minFontSize)}',
                 style: TextStyle(fontSize: 13, color: AppColors.muted),
               ),
@@ -298,12 +352,15 @@ class _PreviewScreenState extends State<PreviewScreen> {
             ),
             Row(
               children: [
-                const Expanded(
-                  child: Text('حجم الخط', style: TextStyle(fontSize: 16)),
+                Expanded(
+                  child: Text(
+                    say('حجم الخط', 'Font size'),
+                    style: TextStyle(fontSize: 16),
+                  ),
                 ),
                 _SizeButton(
                   icon: Icons.remove,
-                  tip: 'تصغير الخط',
+                  tip: say('تصغير الخط', 'Smaller font'),
                   onTap: _paper.fontSize > ExamDraft.minFontSize
                       ? () => _change(() => _paper.fontSize -= 1)
                       : null,
@@ -321,7 +378,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                 ),
                 _SizeButton(
                   icon: Icons.add,
-                  tip: 'تكبير الخط',
+                  tip: say('تكبير الخط', 'Larger font'),
                   onTap: _paper.fontSize < ExamDraft.maxFontSize
                       ? () => _change(() => _paper.fontSize += 1)
                       : null,
@@ -331,7 +388,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               minTileHeight: 52,
-              title: const Text('إعدادات الورقة'),
+              title: Text(say('إعدادات الورقة', 'Paper settings')),
               subtitle: Text(
                 printStyleSummary(_paper.style),
                 maxLines: 1,
@@ -345,8 +402,11 @@ class _PreviewScreenState extends State<PreviewScreen> {
             Row(
               children: [
                 Expanded(
-                  child: FilledButton.icon(
-                    onPressed: ready
+                  child: _OutputButton(
+                    icon: Icons.print_outlined,
+                    label: say('طباعة', 'Print'),
+                    main: true,
+                    onTap: ready
                         ? () => _run(
                             (bytes) => Printing.layoutPdf(
                               name: _fileName,
@@ -356,14 +416,18 @@ class _PreviewScreenState extends State<PreviewScreen> {
                             ),
                           )
                         : null,
-                    icon: const Icon(Icons.print_outlined),
-                    label: const Text('طباعة'),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: ready
+                  child: _OutputButton(
+                    icon: kIsWeb
+                        ? Icons.download_outlined
+                        : Icons.share_outlined,
+                    label: kIsWeb
+                        ? say('تنزيل PDF', 'Download PDF')
+                        : say('مشاركة PDF', 'Share PDF'),
+                    onTap: ready
                         ? () => _run(
                             (bytes) => Printing.sharePdf(
                               bytes: bytes,
@@ -371,10 +435,14 @@ class _PreviewScreenState extends State<PreviewScreen> {
                             ),
                           )
                         : null,
-                    icon: const Icon(
-                      kIsWeb ? Icons.download_outlined : Icons.share_outlined,
-                    ),
-                    label: const Text(kIsWeb ? 'تنزيل PDF' : 'مشاركة PDF'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _OutputButton(
+                    icon: Icons.mail_outline,
+                    label: say('Gmail للطالب', 'Gmail to student'),
+                    onTap: ready ? () => _run(_gmail) : null,
                   ),
                 ),
               ],
@@ -383,6 +451,57 @@ class _PreviewScreenState extends State<PreviewScreen> {
         ),
       ),
     );
+  }
+}
+
+/// زر إخراج: رمز فوق اسمه، لتتسع الثلاثة في صف واحد.
+class _OutputButton extends StatelessWidget {
+  const _OutputButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.main = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final bool main;
+
+  @override
+  Widget build(BuildContext context) {
+    final child = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 22),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(label, style: const TextStyle(fontSize: 14, height: 1.3)),
+        ),
+      ],
+    );
+    const padding = EdgeInsets.symmetric(horizontal: 6, vertical: 8);
+    const size = Size(48, 62);
+    return main
+        ? FilledButton(
+            style: FilledButton.styleFrom(
+              padding: padding,
+              minimumSize: size,
+              visualDensity: VisualDensity.standard,
+            ),
+            onPressed: onTap,
+            child: child,
+          )
+        : OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              padding: padding,
+              minimumSize: size,
+              visualDensity: VisualDensity.standard,
+            ),
+            onPressed: onTap,
+            child: child,
+          );
   }
 }
 

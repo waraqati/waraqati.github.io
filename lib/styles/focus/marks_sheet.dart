@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/ui_lang.dart';
 import '../../app/theme.dart';
 import '../../models/exam_labels.dart';
 import '../../models/mark_scheme.dart';
@@ -52,8 +53,8 @@ class _MarksSheetState extends State<_MarksSheet> {
       final problem = scheme.problemIn(question) ?? scheme.problem;
 
       String hint(double? value) => dividing
-          ? 'تلقائي${value == null ? '' : ': ${formatNumber(value)}'}'
-          : 'مثل: 20';
+          ? '${say('تلقائي', 'Automatic')}${value == null ? '' : ': ${formatNumber(value)}'}'
+          : say('مثل: 20', 'e.g. 20');
 
       return SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
@@ -68,24 +69,30 @@ class _MarksSheetState extends State<_MarksSheet> {
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'درجة السؤال',
+                    say('درجة السؤال', 'Question marks'),
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
                   ),
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('تم'),
+                  child: Text(say('تم', 'Done')),
                 ),
               ],
             ),
             Text(
               dividing
-                  ? 'درجة الامتحان ${formatNumber(scheme.total!)}. اترك الخانة '
-                        'فارغة ليقسمها التطبيق، أو اكتب الدرجة بنفسك.'
-                  : 'اختر درجة الامتحان من إعدادات الورقة ليقسمها التطبيق على '
-                        'الأسئلة والفروع تلقائياً.',
+                  ? say(
+                      'درجة الامتحان ${formatNumber(scheme.total!)}. اترك الخانة '
+                          'فارغة ليقسمها التطبيق، أو اكتب الدرجة بنفسك.',
+                      'Exam total ${formatNumber(scheme.total!)}. Leave empty to divide automatically, or type the marks yourself.',
+                    )
+                  : say(
+                      'اختر درجة الامتحان من إعدادات الورقة ليقسمها التطبيق على '
+                          'الأسئلة والفروع تلقائياً.',
+                      'Choose the exam total in paper settings to divide it over questions and branches.',
+                    ),
               style: TextStyle(
                 fontSize: 14,
                 height: 1.7,
@@ -95,7 +102,7 @@ class _MarksSheetState extends State<_MarksSheet> {
             const SizedBox(height: 14),
             MarksField(
               key: ValueKey('${question.id}.$_cleared'),
-              label: 'الدرجة',
+              label: say('الدرجة', 'Marks'),
               value: question.marks,
               hint: hint(scheme.question(question)),
               onDone: () => Navigator.of(context).pop(),
@@ -110,7 +117,7 @@ class _MarksSheetState extends State<_MarksSheet> {
                   padding: const EdgeInsets.only(top: 12),
                   child: MarksField(
                     key: ValueKey('${branch.id}.$_cleared'),
-                    label: 'الفرع ${labels.letter(i)}',
+                    label: '${say('الفرع', 'Branch')} ${labels.letter(i)}',
                     value: branch.marks,
                     hint: hint(scheme.branch(branch)),
                     onChanged: (v) => _editor.edit(
@@ -141,15 +148,21 @@ class _MarksSheetState extends State<_MarksSheet> {
                     setState(() => _cleared++);
                   },
                   icon: const Icon(Icons.auto_awesome_outlined),
-                  label: const Text('توزيع تلقائي'),
+                  label: Text(say('توزيع تلقائي', 'Divide automatically')),
                 ),
               ),
             if (choices > 1) ...[
               const SizedBox(height: 16),
               Text(
                 byBranch
-                    ? 'الترك: يجيب الطالب عن كم فرع؟'
-                    : 'الترك: يجيب الطالب عن كم نقطة؟',
+                    ? say(
+                        'الترك: يجيب الطالب عن كم فرع؟',
+                        'Choice: how many branches to answer?',
+                      )
+                    : say(
+                        'الترك: يجيب الطالب عن كم نقطة؟',
+                        'Choice: how many points to answer?',
+                      ),
                 style: const TextStyle(fontSize: 16),
               ),
               const SizedBox(height: 8),
@@ -159,7 +172,11 @@ class _MarksSheetState extends State<_MarksSheet> {
                 children: [
                   for (var n = choices; n >= 1; n--)
                     ChoiceChip(
-                      label: Text(n == choices ? 'الكل' : '$n من $choices'),
+                      label: Text(
+                        n == choices
+                            ? say('الكل', 'All')
+                            : say('$n من $choices', '$n of $choices'),
+                      ),
                       selected: n == (need ?? choices),
                       showCheckmark: false,
                       materialTapTargetSize: MaterialTapTargetSize.padded,
@@ -180,7 +197,7 @@ class _MarksSheetState extends State<_MarksSheet> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    'يُطبع مع السؤال: '
+                    '${say('يُطبع مع السؤال', 'Printed with the question')}: '
                     '${labels.answerOnly(need, branches: byBranch)}',
                     style: TextStyle(
                       fontSize: 14,

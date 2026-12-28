@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/ui_lang.dart';
 import '../../app/theme.dart';
 import '../../models/exam.dart';
 import '../../models/exam_labels.dart';
@@ -112,13 +113,15 @@ class _BranchTools extends StatelessWidget {
       children: [
         Expanded(
           child: Text(
-            branches.length > 1 ? 'الفرع $letter' : 'خيارات السؤال',
+            branches.length > 1
+                ? '${say('الفرع', 'Branch')} $letter'
+                : say('خيارات السؤال', 'Question options'),
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
           ),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('تم'),
+          child: Text(say('تم', 'Done')),
         ),
       ],
     );
@@ -165,7 +168,7 @@ class _BranchTools extends StatelessWidget {
               direction: direction,
               placeholder: labels.defaultPrompt(type),
               decoration: InputDecoration(
-                labelText: 'صيغة السؤال',
+                labelText: say('صيغة السؤال', 'Instruction'),
                 hintText: labels.defaultPrompt(type),
                 floatingLabelBehavior: FloatingLabelBehavior.always,
               ),
@@ -176,13 +179,16 @@ class _BranchTools extends StatelessWidget {
               value: branch.givenWords,
               write: (v) => editor.branch(branch.id)?.givenWords = v,
               direction: direction,
-              decoration: const InputDecoration(
-                labelText: 'كلمات معطاة (اختياري)',
+              decoration: InputDecoration(
+                labelText: say(
+                  'كلمات معطاة (اختياري)',
+                  'Given words (optional)',
+                ),
               ),
             ),
           if (type == BranchType.choice)
             _Stepper(
-              label: 'عدد الخيارات',
+              label: say('عدد الخيارات', 'Number of choices'),
               value: branch.optionCount,
               min: 2,
               max: Branch.maxOptions,
@@ -190,7 +196,7 @@ class _BranchTools extends StatelessWidget {
             ),
           if (type == BranchType.table) ...[
             _Stepper(
-              label: 'عدد الأعمدة',
+              label: say('عدد الأعمدة', 'Columns'),
               value: branch.optionCount,
               min: 2,
               max: Branch.maxOptions,
@@ -198,7 +204,7 @@ class _BranchTools extends StatelessWidget {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('الصف الأول عناوين'),
+              title: Text(say('الصف الأول عناوين', 'First row is a heading')),
               value: branch.headerRow,
               onChanged: (v) => editor.edit(() => branch.headerRow = v),
             ),
@@ -206,21 +212,26 @@ class _BranchTools extends StatelessWidget {
           if (type == BranchType.matching) ...[
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('خلط العمود الثاني'),
-              subtitle: const Text('اكتب كل زوج صحيحاً، والتطبيق يخلط الطباعة'),
+              title: Text(say('خلط العمود الثاني', 'Shuffle column B')),
+              subtitle: Text(
+                say(
+                  'اكتب كل زوج صحيحاً، والتطبيق يخلط الطباعة',
+                  'Type correct pairs; the printout is shuffled',
+                ),
+              ),
               value: branch.mix != 0,
               onChanged: (v) => editor.edit(() => branch.mix = v ? 1 : 0),
             ),
             if (branch.mix != 0)
               _Row(
                 icon: Icons.shuffle,
-                label: 'خلطة أخرى',
+                label: say('خلطة أخرى', 'Shuffle again'),
                 onTap: () => editor.edit(() => branch.mix++),
               ),
           ],
           if (type.hasAnswerLines)
             _Stepper(
-              label: 'أسطر الإجابة لكل فقرة',
+              label: say('أسطر الإجابة لكل فقرة', 'Answer lines per item'),
               value: branch.answerLines,
               min: 0,
               max: Branch.maxAnswerLines,
@@ -231,18 +242,18 @@ class _BranchTools extends StatelessWidget {
             if (index > 0)
               _Row(
                 icon: Icons.arrow_upward,
-                label: 'نقل الفرع لأعلى',
+                label: say('نقل الفرع لأعلى', 'Move branch up'),
                 onTap: () => editor.moveBranch(branch.id, -1),
               ),
             if (index < branches.length - 1)
               _Row(
                 icon: Icons.arrow_downward,
-                label: 'نقل الفرع لأسفل',
+                label: say('نقل الفرع لأسفل', 'Move branch down'),
                 onTap: () => editor.moveBranch(branch.id, 1),
               ),
             _Row(
               icon: Icons.delete_outline,
-              label: 'حذف الفرع',
+              label: say('حذف الفرع', 'Delete branch'),
               onTap: () {
                 Navigator.of(context).pop();
                 editor.deleteBranch(branch.id);
@@ -302,7 +313,7 @@ class _Stepper extends StatelessWidget {
     children: [
       Expanded(child: Text(label, style: const TextStyle(fontSize: 16))),
       IconButton.filledTonal(
-        tooltip: 'إنقاص $label',
+        tooltip: '${say('إنقاص', 'Fewer')} $label',
         constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         onPressed: value > min ? () => onChanged(value - 1) : null,
         icon: const Icon(Icons.remove),
@@ -316,7 +327,7 @@ class _Stepper extends StatelessWidget {
         ),
       ),
       IconButton.filledTonal(
-        tooltip: 'زيادة $label',
+        tooltip: '${say('زيادة', 'More')} $label',
         constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         onPressed: value < max ? () => onChanged(value + 1) : null,
         icon: const Icon(Icons.add),
@@ -332,14 +343,14 @@ class MarksField extends StatefulWidget {
     required this.label,
     required this.value,
     required this.onChanged,
-    this.hint = 'مثل: 20',
+    this.hint,
     this.onDone,
   });
 
   final String label;
   final double? value;
   final ValueChanged<double?> onChanged;
-  final String hint;
+  final String? hint;
   final VoidCallback? onDone;
 
   @override
@@ -373,9 +384,11 @@ class _MarksFieldState extends State<MarksField> {
     onSubmitted: (_) => widget.onDone?.call(),
     decoration: InputDecoration(
       labelText: widget.label,
-      hintText: widget.hint,
+      hintText: widget.hint ?? say('مثل: 20', 'e.g. 20'),
       floatingLabelBehavior: FloatingLabelBehavior.always,
-      errorText: _wrong ? 'اكتب رقماً أكبر من صفر' : null,
+      errorText: _wrong
+          ? say('اكتب رقماً أكبر من صفر', 'Type a number above zero')
+          : null,
     ),
   );
 }

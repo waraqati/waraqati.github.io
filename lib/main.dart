@@ -24,6 +24,11 @@ Future<void> main() async {
       ('Amiri', 'Amiri'),
       ('Noto Naskh Arabic', 'NotoNaskh'),
       ('Tajawal', 'Tajawal'),
+      ('Tinos, Arimo', 'Arimo-Tinos'),
+      ('Almarai', 'Almarai'),
+      ('Scheherazade New', 'Scheherazade'),
+      ('Reem Kufi', 'Kufi'),
+      ('Aref Ruqaa', 'Ruqaa'),
     ]) {
       final text = await rootBundle.loadString('assets/pdf/$file-OFL.txt');
       yield LicenseEntryWithLineBreaks([name], text);

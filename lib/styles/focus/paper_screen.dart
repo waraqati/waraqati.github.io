@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/ui_lang.dart';
 import '../../app/appearance.dart';
 import '../../app/theme.dart';
 import '../../models/exam.dart';
@@ -9,6 +12,7 @@ import '../../models/exam_labels.dart';
 import '../../state/paper_editor.dart';
 import '../../state/papers_store.dart';
 import '../../widgets/centered_body.dart';
+import '../../widgets/notify.dart';
 import '../../widgets/palm_mark.dart';
 import '../paper/paper_canvas.dart';
 import '../ui_style.dart';
@@ -19,7 +23,7 @@ import 'preview_screen.dart';
 import 'question_view.dart';
 import 'subject_look.dart';
 
-enum _QuestionAction { marks, earlier, later, duplicate, delete }
+enum _QuestionAction { marks, earlier, later, duplicate, delete, saveCopy }
 
 /// محرر نمط التركيز: سؤال واحد ظاهر في كل مرة.
 class PaperScreen extends StatefulWidget {
@@ -44,6 +48,10 @@ class _PaperScreenState extends State<PaperScreen> {
   @override
   void initState() {
     super.initState();
+    _open++;
+    // لا يُبلَّغ أحد أثناء البناء.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _language());
+    _editor.addListener(_language);
     // إن خرج المدرس من التطبيق قبل انتهاء المهلة نحفظ فوراً.
     _lifecycle = AppLifecycleListener(
       onInactive: _editor.flush,
@@ -53,9 +61,26 @@ class _PaperScreenState extends State<PaperScreen> {
 
   @override
   void dispose() {
+    _editor.removeListener(_language);
+    if (UiLang.english.value) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_open == 0) UiLang.english.value = false;
+      });
+    }
+    _open--;
     _lifecycle.dispose();
     _editor.dispose();
     super.dispose();
+  }
+
+  /// كم ورقة مفتوحة الآن.
+  static int _open = 0;
+  bool _leaving = false;
+
+  void _language() {
+    if (mounted && !_leaving) {
+      UiLang.english.value = _editor.paper.english;
+    }
   }
 
   /// يتبع لون المادة حتى لو تغيّرت من إعدادات الورقة.
@@ -104,16 +129,50 @@ class _PaperScreenState extends State<PaperScreen> {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
-            const SnackBar(
-              content: Text('حُذف السؤال. اضغط سهم التراجع لاسترجاعه.'),
+            SnackBar(
+              content: Text(
+                say(
+                  'حُذف السؤال. اضغط سهم التراجع لاسترجاعه.',
+                  'Question deleted. Tap undo to restore it.',
+                ),
+              ),
             ),
           );
+      case _QuestionAction.saveCopy:
+        unawaited(_saveCopy());
     }
   }
 
+  /// النسخة تُحفظ في «أوراقي»، ويبقى المدرس في ورقته.
+  Future<void> _saveCopy() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final store = context.read<PapersStore>();
+    final copy = await store.duplicate(_editor.paper);
+    if (!mounted) return;
+    notify(
+      context,
+      copy == null
+          ? say(
+              'لم تُحفظ النسخة. قد تكون مساحة الجهاز ممتلئة',
+              'Copy not saved. The device may be full',
+            )
+          : say(
+              'حُفظت في أوراقي: ${copy.title}',
+              'Saved in My papers: ${copy.title}',
+            ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) =>
-      _themed(Builder(key: _inside, builder: _screen));
+  Widget build(BuildContext context) => PopScope(
+    // التطبيق عربي خارج الورقة، فيعود مع بداية الرجوع.
+    onPopInvokedWithResult: (left, _) {
+      if (!left) return;
+      _leaving = true;
+      UiLang.english.value = false;
+    },
+    child: _themed(Builder(key: _inside, builder: _screen)),
+  );
 
   Widget _screen(BuildContext context) => ListenableBuilder(
     listenable: _editor,
@@ -195,31 +254,36 @@ class _PaperScreenState extends State<PaperScreen> {
   Widget _menu() {
     final last = _editor.paper.questions.length - 1;
     return PopupMenuButton<_QuestionAction>(
-      tooltip: 'خيارات السؤال',
+      tooltip: say('خيارات السؤال', 'Question options'),
       icon: Icon(Icons.more_vert, color: AppColors.muted),
       onSelected: _run,
       itemBuilder: (_) => [
-        const PopupMenuItem(
+        PopupMenuItem(
           value: _QuestionAction.marks,
-          child: Text('درجة السؤال'),
+          child: Text(say('درجة السؤال', 'Question marks')),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: _QuestionAction.duplicate,
-          child: Text('نسخ السؤال'),
+          child: Text(say('نسخ السؤال', 'Duplicate question')),
         ),
         if (_editor.index > 0)
-          const PopupMenuItem(
+          PopupMenuItem(
             value: _QuestionAction.earlier,
-            child: Text('تقديم السؤال'),
+            child: Text(say('تقديم السؤال', 'Move earlier')),
           ),
         if (_editor.index < last)
-          const PopupMenuItem(
+          PopupMenuItem(
             value: _QuestionAction.later,
-            child: Text('تأخير السؤال'),
+            child: Text(say('تأخير السؤال', 'Move later')),
           ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: _QuestionAction.delete,
-          child: Text('حذف السؤال'),
+          child: Text(say('حذف السؤال', 'Delete question')),
+        ),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          value: _QuestionAction.saveCopy,
+          child: Text(say('حفظ نسخة من الورقة', 'Save a copy of the paper')),
         ),
       ],
     );
@@ -260,7 +324,7 @@ class _TopBar extends StatelessWidget {
           BackButton(color: look.onColor),
           Expanded(
             child: Tooltip(
-              message: 'إعدادات الورقة',
+              message: say('إعدادات الورقة', 'Paper settings'),
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
                 onTap: failed ? editor.retrySave : onInfo,
@@ -295,16 +359,25 @@ class _TopBar extends StatelessWidget {
                       Text(
                         [
                           switch (editor.saveState) {
-                            SaveState.saved => 'محفوظ على الجهاز',
-                            SaveState.saving => 'جارٍ الحفظ…',
-                            SaveState.failed => 'تعذّر الحفظ، اضغط للمحاولة',
+                            SaveState.saved => say(
+                              'محفوظ على الجهاز',
+                              'Saved on device',
+                            ),
+                            SaveState.saving => say('جارٍ الحفظ…', 'Saving…'),
+                            SaveState.failed => say(
+                              'تعذّر الحفظ، اضغط للمحاولة',
+                              'Not saved, tap to retry',
+                            ),
                           },
                           if (total > 0 && !failed)
                             scheme.problem != null
-                                ? 'المجموع ${formatNumber(scheme.sum)} من '
-                                      '${formatNumber(total)}'
-                                : 'المجموع ${formatNumber(total)}',
-                        ].join('، '),
+                                ? say(
+                                    'المجموع ${formatNumber(scheme.sum)} من '
+                                        '${formatNumber(total)}',
+                                    'Total ${formatNumber(scheme.sum)} of ${formatNumber(total)}',
+                                  )
+                                : '${say('المجموع', 'Total')} ${formatNumber(total)}',
+                        ].join(say('، ', ', ')),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 13, color: look.onColor),
@@ -315,11 +388,16 @@ class _TopBar extends StatelessWidget {
               ),
             ),
           ),
-          travel(Icons.undo, 'تراجع', editor.canUndo ? editor.undo : null),
+          travel(
+            Icons.undo,
+            say('تراجع', 'Undo'),
+            editor.canUndo ? editor.undo : null,
+          ),
           // يظهر عند الحاجة فقط، ليبقى مكان لاسم الورقة.
-          if (editor.canRedo) travel(Icons.redo, 'إعادة', editor.redo),
+          if (editor.canRedo)
+            travel(Icons.redo, say('إعادة', 'Redo'), editor.redo),
           Tooltip(
-            message: 'معاينة وطباعة',
+            message: say('معاينة وطباعة', 'Preview and print'),
             child: FilledButton(
               style: FilledButton.styleFrom(
                 minimumSize: const Size(0, 48),
@@ -328,7 +406,7 @@ class _TopBar extends StatelessWidget {
                 foregroundColor: look.onButton,
               ),
               onPressed: onPreview,
-              child: const Text('معاينة', maxLines: 1),
+              child: Text(say('معاينة', 'Preview'), maxLines: 1),
             ),
           ),
           const SizedBox(width: 12),

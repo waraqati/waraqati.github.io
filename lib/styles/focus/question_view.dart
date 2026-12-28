@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/ui_lang.dart';
 import '../../app/theme.dart';
 import '../../images/stored_image.dart';
 import '../../models/exam.dart';
@@ -72,7 +73,12 @@ class QuestionView extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                           color: AppColors.ink,
                         ),
-                        decoration: bareDecoration('عنوان السؤال (اختياري)'),
+                        decoration: bareDecoration(
+                          say(
+                            'عنوان السؤال (اختياري)',
+                            'Question title (optional)',
+                          ),
+                        ),
                       ),
               ),
               const SizedBox(width: 8),
@@ -82,7 +88,11 @@ class QuestionView extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                 ),
                 onPressed: onMarks,
-                child: Text(marks == null ? 'الدرجة' : marksCount(marks)),
+                child: Text(
+                  marks == null
+                      ? say('الدرجة', 'Marks')
+                      : ExamLabels.of(editor.paper).marks(marks),
+                ),
               ),
               menu,
             ],
@@ -126,15 +136,21 @@ class _BranchView extends StatelessWidget {
         : branch.prompt.trim();
     final marks = letter == null ? null : editor.scheme.branch(branch);
     final notes = [
-      if (marks != null) ('', marksCount(marks)),
+      if (marks != null) ('', ExamLabels.of(editor.paper).marks(marks)),
       if (branch.type == BranchType.fillBlank &&
           branch.givenWords.trim().isNotEmpty)
-        ('الكلمات: ', branch.givenWords.trim()),
+        (say('الكلمات: ', 'Words: '), branch.givenWords.trim()),
       if (branch.type == BranchType.matching && branch.mix != 0)
-        ('', 'العمود الثاني يُخلط عند الطباعة'),
+        (
+          '',
+          say(
+            'العمود الثاني يُخلط عند الطباعة',
+            'Column B is shuffled when printed',
+          ),
+        ),
       // بقية الأنواع يظهر العدد تحت كل فقرة.
       if (branch.answerLines > 0 && branch.type == BranchType.poem)
-        ('أسطر الإجابة: ', '${branch.answerLines}'),
+        (say('أسطر الإجابة: ', 'Answer lines: '), '${branch.answerLines}'),
     ];
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
@@ -335,8 +351,11 @@ class _ItemView extends StatelessWidget {
                   item: item,
                   index: 0,
                   hint: type == BranchType.poem
-                      ? 'العجز (الشطر الثاني)'
-                      : 'ما يطابقه في العمود الثاني',
+                      ? say('العجز (الشطر الثاني)', 'Second half of the line')
+                      : say(
+                          'ما يطابقه في العمود الثاني',
+                          'Its match in column B',
+                        ),
                 ),
               if (type == BranchType.choice)
                 for (var i = 0; i < branch.optionCount; i++)
@@ -353,7 +372,7 @@ class _ItemView extends StatelessWidget {
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: Tooltip(
-                      message: 'خيارات الصورة',
+                      message: say('خيارات الصورة', 'Image options'),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(12),
                         onTap: () => showImageSheet(context, editor, item.id),
@@ -368,7 +387,7 @@ class _ItemView extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Text(
-                    'أسطر الإجابة: ${branch.linesOf(item)}',
+                    '${say('أسطر الإجابة', 'Answer lines')}: ${branch.linesOf(item)}',
                     textDirection: TextDirection.rtl,
                     style: TextStyle(fontSize: 13, color: AppColors.muted),
                   ),
@@ -381,15 +400,18 @@ class _ItemView extends StatelessWidget {
   }
 
   String _hint(BranchType type) => switch (type) {
-    BranchType.free => 'اكتب السؤال هنا…',
-    BranchType.choice => 'نص السؤال',
-    BranchType.trueFalse => 'العبارة',
-    BranchType.fillBlank => 'الجملة، وزر «فراغ» يضيف النقاط',
-    BranchType.problem => 'نص المسألة',
-    BranchType.poem => 'الصدر (الشطر الأول)',
-    BranchType.matching => 'من العمود الأول',
-    BranchType.passage => 'اكتب النص أو القطعة',
-    _ => 'اكتب الفقرة',
+    BranchType.free => say('اكتب السؤال هنا…', 'Type the question here…'),
+    BranchType.choice => say('نص السؤال', 'Question text'),
+    BranchType.trueFalse => say('العبارة', 'Statement'),
+    BranchType.fillBlank => say(
+      'الجملة، وزر «فراغ» يضيف النقاط',
+      'Sentence; "Blank" adds the dots',
+    ),
+    BranchType.problem => say('نص المسألة', 'Problem text'),
+    BranchType.poem => say('الصدر (الشطر الأول)', 'First half of the line'),
+    BranchType.matching => say('من العمود الأول', 'From column A'),
+    BranchType.passage => say('اكتب النص أو القطعة', 'Type the passage'),
+    _ => say('اكتب الفقرة', 'Type the item'),
   };
 }
 
@@ -451,7 +473,9 @@ class _OptionView extends StatelessWidget {
             ),
             onChanged: (v) => editor.setOption(item, index, v),
             style: TextStyle(fontSize: 16, height: 1.6, color: AppColors.ink),
-            decoration: bareDecoration(hint ?? 'الخيار ${index + 1}'),
+            decoration: bareDecoration(
+              hint ?? '${say('الخيار', 'Choice')} ${index + 1}',
+            ),
           ),
         ),
       ],
@@ -541,7 +565,7 @@ class _TableView extends StatelessWidget {
           fontWeight: title ? FontWeight.w700 : null,
           color: AppColors.ink,
         ),
-        decoration: bareDecoration(title ? 'عنوان' : ''),
+        decoration: bareDecoration(title ? say('عنوان', 'Heading') : ''),
       ),
     );
   }

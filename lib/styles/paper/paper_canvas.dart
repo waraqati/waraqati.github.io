@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/ui_lang.dart';
 import '../../app/theme.dart';
 import '../../models/exam_labels.dart';
 import '../../pdf/paper_pdf.dart';
@@ -276,21 +277,25 @@ class _PaperCanvasState extends State<PaperCanvas> with WidgetsBindingObserver {
         children: [
           Expanded(
             child: Text(
-              'اضغط أي سطر لتعديله',
+              say('اضغط أي سطر لتعديله', 'Tap any line to edit it'),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 13, color: AppColors.muted),
             ),
           ),
-          zoom(Icons.zoom_out, 'تصغير العرض', _zoom - 1),
-          zoom(Icons.zoom_in, 'تكبير العرض', _zoom + 1),
+          zoom(Icons.zoom_out, say('تصغير العرض', 'Zoom out'), _zoom - 1),
+          zoom(Icons.zoom_in, say('تكبير العرض', 'Zoom in'), _zoom + 1),
           TextButton(
             style: TextButton.styleFrom(
               backgroundColor: AppColors.tint,
               padding: const EdgeInsets.symmetric(horizontal: 12),
             ),
             onPressed: widget.onMarks,
-            child: Text(marks == null ? 'الدرجة' : marksCount(marks)),
+            child: Text(
+              marks == null
+                  ? say('الدرجة', 'Marks')
+                  : ExamLabels.of(_editor.paper).marks(marks),
+            ),
           ),
           widget.menu,
         ],
@@ -307,14 +312,17 @@ class _PaperCanvasState extends State<PaperCanvas> with WidgetsBindingObserver {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text(
-                      'تعذّر عرض الورقة على هذا الجهاز. يمكنك الرجوع إلى نمط «التركيز» من إعدادات مظهر التطبيق.',
+                    Text(
+                      say(
+                        'تعذّر عرض الورقة على هذا الجهاز. يمكنك الرجوع إلى نمط «التركيز» من إعدادات مظهر التطبيق.',
+                        'The page cannot be shown on this device. Switch to Focus style in the app appearance settings.',
+                      ),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 12),
                     FilledButton(
                       onPressed: _draw,
-                      child: const Text('حاول مرة أخرى'),
+                      child: Text(say('حاول مرة أخرى', 'Try again')),
                     ),
                   ],
                 ),
@@ -428,13 +436,13 @@ class _PaperCanvasState extends State<PaperCanvas> with WidgetsBindingObserver {
   }
 
   String _name(String id) {
-    if (id == PaperSpot.header) return 'ترويسة الورقة';
-    if (id == PaperSpot.footer) return 'تذييل الورقة';
-    if (PaperSpot.itemOfImage(id) != null) return 'صورة';
+    if (id == PaperSpot.header) return say('ترويسة الورقة', 'Paper header');
+    if (id == PaperSpot.footer) return say('تذييل الورقة', 'Paper footer');
+    if (PaperSpot.itemOfImage(id) != null) return say('صورة', 'Image');
     final target = PaperTarget.find(_editor, id);
     return target == null
         ? ''
-        : 'السؤال ${target.question + 1}، ${target.label}: ${target.value}';
+        : '${say('السؤال', 'Question')} ${target.question + 1}${say('، ', ', ')}${target.label}: ${target.value}';
   }
 
   /// حقل الكتابة أسفل الورقة، بحجم مريح مهما صغر خط الورقة.
@@ -474,7 +482,7 @@ class _PaperCanvasState extends State<PaperCanvas> with WidgetsBindingObserver {
                 ),
                 if (branch != null)
                   IconButton(
-                    tooltip: 'خيارات السؤال',
+                    tooltip: say('خيارات السؤال', 'Question options'),
                     constraints: const BoxConstraints(
                       minWidth: 48,
                       minHeight: 44,
@@ -486,10 +494,10 @@ class _PaperCanvasState extends State<PaperCanvas> with WidgetsBindingObserver {
                 if (next != null)
                   TextButton(
                     onPressed: () => _choose(next),
-                    child: const Text('التالي'),
+                    child: Text(say('التالي', 'Next')),
                   ),
                 IconButton(
-                  tooltip: 'إغلاق',
+                  tooltip: say('إغلاق', 'Close'),
                   constraints: const BoxConstraints(
                     minWidth: 48,
                     minHeight: 44,
@@ -520,7 +528,7 @@ class _PaperCanvasState extends State<PaperCanvas> with WidgetsBindingObserver {
                   focused: focused,
                 ),
                 decoration: InputDecoration(
-                  hintText: target.placeholder ?? 'اكتب هنا',
+                  hintText: target.placeholder ?? say('اكتب هنا', 'Type here'),
                 ),
               ),
             ),

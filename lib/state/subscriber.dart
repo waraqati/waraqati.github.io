@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../app/ui_lang.dart';
 import '../app/app_info.dart';
 import 'subscriber_sync.dart';
 
@@ -61,12 +62,16 @@ class Subscriber extends ChangeNotifier {
   /// null إن كان مقبولاً، وإلا ما يُقال للمدرس.
   static String? problem(String value) {
     final email = clean(value);
-    if (email.isEmpty) return 'اكتب إيميلك للمتابعة';
+    if (email.isEmpty)
+      return say('اكتب إيميلك للمتابعة', 'Type your email to continue');
     final valid = RegExp(
       r"^[a-z0-9.!#$%&'*+=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$",
     ).hasMatch(email);
     if (!valid || email.contains('..')) {
-      return 'الإيميل غير مكتمل. مثال: name@gmail.com';
+      return say(
+        'الإيميل غير مكتمل. مثال: name@gmail.com',
+        'Incomplete email. Example: name@gmail.com',
+      );
     }
     final typo = const {
       'gmail.con': 'gmail.com',
@@ -82,6 +87,11 @@ class Subscriber extends ChangeNotifier {
       'hotmal.com': 'hotmail.com',
       'outlook.con': 'outlook.com',
     }[email.split('@').last];
-    return typo == null ? null : 'هل تقصد ‎@$typo‎؟ صحّح الكتابة ثم تابع';
+    return typo == null
+        ? null
+        : say(
+            'هل تقصد ‎@$typo‎؟ صحّح الكتابة ثم تابع',
+            'Did you mean @$typo? Correct it to continue',
+          );
   }
 }

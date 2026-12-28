@@ -1,48 +1,58 @@
+import '../app/ui_lang.dart';
+
 import 'dart:math';
 
+import '../shapes/geo_shape.dart';
 import 'print_style.dart';
 import 'subject.dart';
 
 /// نوع الورقة. [label] للعناوين و[phrase] لجملة البدء (منصوبة).
 enum PaperKind {
-  daily('امتحان يومي', 'امتحاناً يومياً', 'فيه'),
-  monthly('امتحان شهري', 'امتحاناً شهرياً', 'فيه'),
-  midterm('امتحان نصف السنة', 'امتحان نصف السنة', 'فيه'),
-  finalExam('امتحان نهائي', 'امتحاناً نهائياً', 'فيه'),
-  review('مراجعة', 'مراجعةً', 'فيها');
+  daily('امتحان يومي', 'Daily Exam', 'امتحاناً يومياً', 'فيه'),
+  monthly('امتحان شهري', 'Monthly Exam', 'امتحاناً شهرياً', 'فيه'),
+  midterm('امتحان نصف السنة', 'Mid-Year Exam', 'امتحان نصف السنة', 'فيه'),
+  finalExam('امتحان نهائي', 'Final Exam', 'امتحاناً نهائياً', 'فيه'),
+  review('مراجعة', 'Review', 'مراجعةً', 'فيها');
 
-  const PaperKind(this.label, this.phrase, this.containing);
-  final String label;
+  const PaperKind(this.arabic, this.english, this.phrase, this.containing);
+  final String arabic;
+  final String english;
+  String get label => say(arabic, english);
   final String phrase;
   final String containing;
 }
 
 enum BranchType {
-  free('نص حر'),
-  choice('اختيار من متعدد'),
-  trueFalse('صح أو خطأ'),
-  fillBlank('أكمل الفراغ'),
-  explain('علّل أو اشرح'),
-  problem('مسألة'),
-  poem('أبيات شعر'),
-  passage('نص أو قطعة'),
-  verse('آية أو حديث'),
-  matching('مطابقة بين عمودين'),
-  table('جدول');
+  free('نص حر', 'Free text'),
+  choice('اختيار من متعدد', 'Multiple choice'),
+  trueFalse('صح أو خطأ', 'True or false'),
+  fillBlank('أكمل الفراغ', 'Fill in the blank'),
+  explain('علّل أو اشرح', 'Give reasons'),
+  problem('مسألة', 'Problem'),
+  poem('أبيات شعر', 'Poem'),
+  passage('نص أو قطعة', 'Passage'),
+  verse('آية أو حديث', 'Verse'),
+  matching('مطابقة بين عمودين', 'Matching'),
+  table('جدول', 'Table');
 
-  const BranchType(this.label);
-  final String label;
+  const BranchType(this._ar, this._en);
+  final String _ar;
+  final String _en;
+  String get label => say(_ar, _en);
 
   /// اسم الفقرة الواحدة فيه، بصيغة الإضافة.
   String get itemName => switch (this) {
-    BranchType.poem => 'بيت',
-    BranchType.matching => 'زوج',
-    BranchType.table => 'صف',
-    _ => 'فقرة',
+    BranchType.poem => say('بيت', 'line'),
+    BranchType.matching => say('زوج', 'pair'),
+    BranchType.table => say('صف', 'row'),
+    _ => say('فقرة', 'item'),
   };
 
   /// ما يُكتب على زر الإضافة.
-  String get addLabel => itemName == 'فقرة' ? 'نقطة' : itemName;
+  String get addLabel => switch (this) {
+    BranchType.poem || BranchType.matching || BranchType.table => itemName,
+    _ => say('نقطة', 'Point'),
+  };
 
   /// أسطر إجابة لكل فقرة وحدها. أسطر الأبيات تأتي بعدها كلها.
   bool get hasItemLines => hasAnswerLines && this != BranchType.poem;
@@ -64,13 +74,15 @@ enum BranchType {
 
 /// مكان الصورة من نص فقرتها. الأسماء تُحفظ.
 enum ImagePlace {
-  center('وسط'),
-  right('يمين'),
-  left('يسار'),
-  beside('بجانب النص');
+  center('وسط', 'Center'),
+  right('يمين', 'Right'),
+  left('يسار', 'Left'),
+  beside('بجانب النص', 'Beside the text');
 
-  const ImagePlace(this.label);
-  final String label;
+  const ImagePlace(this._ar, this._en);
+  final String _ar;
+  final String _en;
+  String get label => say(_ar, _en);
 }
 
 /// صورة في فقرة. الملف نفسه محفوظ خارج الورقة بالمعرّف [id].
@@ -80,6 +92,7 @@ class ExamImage {
     required this.ratio,
     this.width = 0.5,
     this.place = ImagePlace.center,
+    this.shape,
   });
 
   static ExamImage? fromJson(Object? json) {
@@ -92,6 +105,7 @@ class ExamImage {
       ratio: ratio,
       width: (_number(json['width']) ?? 0.5).clamp(minWidth, 1),
       place: _enum(ImagePlace.values, json['place'], ImagePlace.center),
+      shape: GeoShape.fromJson(json['shape']),
     );
   }
 
@@ -106,11 +120,15 @@ class ExamImage {
   final double width;
   final ImagePlace place;
 
+  /// شكل هندسي رُسمت منه الصورة، ليُعدّل. null للصور العادية.
+  final GeoShape? shape;
+
   ExamImage copy({double? width, ImagePlace? place}) => ExamImage(
     id: id,
     ratio: ratio,
     width: width ?? this.width,
     place: place ?? this.place,
+    shape: shape,
   );
 
   Map<String, dynamic> toJson() => {
@@ -118,6 +136,7 @@ class ExamImage {
     'ratio': ratio,
     'width': width,
     'place': place.name,
+    'shape': ?shape?.toJson(),
   };
 }
 
@@ -354,6 +373,7 @@ class ExamDraft {
     this.duration = '',
     this.heading = '',
     this.form = '',
+    this.language = '',
     this.total,
     this.required,
     this.onePage = true,
@@ -373,7 +393,7 @@ class ExamDraft {
       throw const FormatException('ورقة بلا معرّف');
     }
     final created = _date(json['createdAt']);
-    return ExamDraft(
+    final paper = ExamDraft(
       id: id,
       title: _text(json['title']),
       subject: _enum(Subject.values, json['subject'], Subject.general),
@@ -385,6 +405,9 @@ class ExamDraft {
       heading: _text(json['heading']),
       total: _number(json['total'])?.clamp(minTotal, maxTotal).toDouble(),
       required: _number(json['required'])?.round(),
+      language: languages.contains(json['language'])
+          ? json['language'] as String
+          : '',
       form: forms.contains(json['form']) ? json['form'] as String : '',
       onePage: json['onePage'] != false,
       style: PrintStyle.fromJson(json['style']),
@@ -396,7 +419,28 @@ class ExamDraft {
       updatedAt: json['updatedAt'] == null ? created : _date(json['updatedAt']),
       questions: _maps(json['questions']).map(ExamQuestion.fromJson).toList(),
     );
+    // العنوان التلقائي القديم للورقة الإنكليزية كان عربياً.
+    if (paper.english &&
+        paper.title == defaultTitle(paper.subject, paper.kind, false)) {
+      paper.title = defaultTitle(paper.subject, paper.kind, true);
+    }
+    return paper;
   }
+
+  /// يغيّر اللغة أو المادة أو النوع، ويتبعه الاسم ما لم يكتبه المدرس بنفسه.
+  void retitle(void Function() change) {
+    final before = english;
+    final automatic = title == defaultTitle(subject, kind, before);
+    change();
+    if (automatic) title = defaultTitle(subject, kind, english);
+    // البسملة نص عربي، فلا تبقى في ورقة تحوّلت إلى الإنكليزية.
+    if (!before && english) style.basmala = false;
+  }
+
+  static String defaultTitle(Subject subject, PaperKind kind, bool english) =>
+      english
+      ? '${subject.englishName}, ${kind.english}'
+      : '${subject.arabicShort}، ${kind.arabic}';
 
   static const int schemaVersion = 1;
 
@@ -415,6 +459,13 @@ class ExamDraft {
 
   /// العنوان المطبوع وسط الترويسة. الفارغ يعني اسم نوع الورقة.
   String heading;
+
+  /// لغة عناوين الورقة: ar أو en، والفارغ يتبع المادة.
+  String language;
+  static const List<String> languages = ['', 'ar', 'en'];
+
+  bool get english =>
+      language.isEmpty ? subject == Subject.english : language == 'en';
 
   /// رمز النموذج في الترويسة: A أو B، والفارغ بلا رمز.
   String form;
@@ -442,8 +493,9 @@ class ExamDraft {
         for (final item in branch.items) ?item.image?.id,
   };
 
-  String get displayTitle =>
-      title.trim().isEmpty ? 'ورقة بلا عنوان' : title.trim();
+  String get displayTitle => title.trim().isEmpty
+      ? say('ورقة بلا عنوان', 'Untitled paper')
+      : title.trim();
 
   Map<String, dynamic> toJson() => {
     'schema': schemaVersion,
@@ -457,6 +509,7 @@ class ExamDraft {
     'duration': duration,
     'heading': heading,
     'form': form,
+    if (language.isNotEmpty) 'language': language,
     'total': ?total,
     'required': ?required,
     'onePage': onePage,

@@ -28,6 +28,7 @@ class PapersStore extends ChangeNotifier {
     }
   }
 
+  static const String _englishKeys = '.en';
   static const String _paperKey = '${AppInfo.storagePrefix}paper.';
   static const String _gradeKey = '${AppInfo.storagePrefix}last_grade';
   static const String _schoolKey = '${AppInfo.storagePrefix}last_school';
@@ -97,16 +98,19 @@ class PapersStore extends ChangeNotifier {
     double? total,
   }) async {
     final time = _now();
+    // ما يُحفظ للورقة التالية منفصل لكل لغة، فلا تختلط اللغتان في الترويسة.
+    final english = subject == Subject.english;
+    final tail = english ? _englishKeys : '';
     final paper = ExamDraft(
-      title: '${subject.label}، ${kind.label}',
+      title: ExamDraft.defaultTitle(subject, kind, english),
       subject: subject,
       kind: kind,
       grade: grade,
       total: total,
       // ما كتبه المدرس في آخر ورقة، كي لا يعيده كل مرة.
-      school: _prefs.getString(_schoolKey) ?? '',
-      teacher: _prefs.getString(_teacherKey) ?? '',
-      style: _lastStyle(),
+      school: _prefs.getString('$_schoolKey$tail') ?? '',
+      teacher: _prefs.getString('$_teacherKey$tail') ?? '',
+      style: _lastStyle(tail),
       createdAt: time,
       updatedAt: time,
       questions: [for (var i = 0; i < questions; i++) ExamQuestion()],
@@ -119,11 +123,26 @@ class PapersStore extends ChangeNotifier {
     final json =
         jsonDecode(jsonEncode(source.toJson())) as Map<String, dynamic>;
     json['id'] = newId();
-    json['title'] = '${source.displayTitle} (نسخة)';
+    json['title'] = _copyTitle(source);
     json['createdAt'] = time.toIso8601String();
     json['updatedAt'] = time.toIso8601String();
     final copy = ExamDraft.fromJson(json);
     return await save(copy) ? copy : null;
+  }
+
+  /// «(نسخة)» ثم «(نسخة 2)»…، فلا تتشابه النسخ في القائمة.
+  String _copyTitle(ExamDraft source) {
+    final word = source.english ? 'copy' : 'نسخة';
+    final base = source.displayTitle.replaceFirst(
+      RegExp(' \\($word( \\d+)?\\)\$'),
+      '',
+    );
+    final taken = {for (final paper in _papers.values) paper.title};
+    var title = '$base ($word)';
+    for (var n = 2; taken.contains(title); n++) {
+      title = '$base ($word $n)';
+    }
+    return title;
   }
 
   /// الحفظ بالمعرّف نفسه يستبدل الورقة ولا يضيف نسخة.
@@ -137,21 +156,36 @@ class PapersStore extends ChangeNotifier {
     }
     _papers[paper.id] = paper;
     if (paper.grade.isNotEmpty) await _write(_gradeKey, paper.grade);
-    if (paper.school.isNotEmpty) await _write(_schoolKey, paper.school);
+    final tail = paper.english ? _englishKeys : '';
+    if (paper.school.isNotEmpty) {
+      await _write('$_schoolKey$tail', paper.school);
+    }
     if (paper.total case final total?) {
       await _write(_totalKey, formatNumber(total));
     }
-    if (paper.teacher.isNotEmpty) await _write(_teacherKey, paper.teacher);
-    await _write(_styleKey, jsonEncode(paper.style.toJson()));
+    if (paper.teacher.isNotEmpty) {
+      await _write('$_teacherKey$tail', paper.teacher);
+    }
+    await _write('$_styleKey$tail', jsonEncode(paper.style.toJson()));
     notifyListeners();
     return true;
   }
 
-  PrintStyle _lastStyle() {
+  PrintStyle _lastStyle(String tail) {
     try {
-      return PrintStyle.fromJson(
-        jsonDecode(_prefs.getString(_styleKey) ?? '{}'),
+      final own = _prefs.getString('$_styleKey$tail');
+      final style = PrintStyle.fromJson(
+        jsonDecode(own ?? _prefs.getString(_styleKey) ?? '{}'),
       );
+      // أول ورقة إنكليزية: الشكل من الورقة العربية بلا عباراتها.
+      if (own == null && tail.isNotEmpty) {
+        style
+          ..authority = ''
+          ..principal = ''
+          ..footerText = ''
+          ..basmala = false;
+      }
+      return style;
     } on Object {
       return PrintStyle();
     }

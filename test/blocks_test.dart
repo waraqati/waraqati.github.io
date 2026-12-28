@@ -286,6 +286,80 @@ void main() {
     await Future<void>.delayed(Duration.zero);
   });
 
+  testWidgets('شكل هندسي ثم تعديله، وحفظ نسخة من الورقة', (tester) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(WaraqatiRoot(key: UniqueKey(), prefs: prefs));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('العربي'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ابدأ الورقة'));
+    await tester.pumpAndSettle();
+    List<ExamDraft> papers() => PapersStore(prefs).list(sort: PaperSort.newest);
+    Future<void> work(Finder button) => tester.runAsync(() async {
+      await tester.tap(button);
+      for (var i = 0; i < 15; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+    });
+
+    // المعادلات بوضعيها في كل مادة.
+    await tester.tap(find.text('المزيد'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('معادلة رياضية'));
+    await tester.pumpAndSettle();
+    expect(find.text('قوانين الرياضيات'), findsOneWidget);
+    await tester.tap(find.text('كيمياء'));
+    await tester.pumpAndSettle();
+    expect(find.text('رموز كيميائية'), findsOneWidget);
+    await tester.tap(find.text('رياضيات وفيزياء'));
+    await tester.pumpAndSettle();
+    expect(find.text('قوانين الرياضيات'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('المزيد'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('شكل هندسي'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مثلث قائم'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.enterText(find.byType(TextFormField).at(3), '6 cm');
+    await tester.pump();
+    await work(find.text('إدراج'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    final image =
+        papers().first.questions.first.branches.last.items.last.image!;
+    expect(image.shape!.kind.name, 'rightTriangle');
+    expect(image.shape!.sides.first, '6 cm');
+    expect(files.files, hasLength(1));
+
+    await tester.ensureVisible(find.byTooltip('خيارات الصورة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('خيارات الصورة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تعديل الشكل'));
+    await tester.pumpAndSettle();
+    expect(find.text('6 cm'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('خيارات السؤال'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حفظ نسخة من الورقة'));
+    await tester.pumpAndSettle();
+    expect(papers(), hasLength(2));
+    expect(papers().where((p) => p.title.endsWith('(نسخة)')), hasLength(1));
+    expect(find.textContaining('حُفظت في أوراقي'), findsOneWidget);
+  });
+
   testWidgets('الواجهة: مطابقة وجدول وصورة', (tester) async {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
@@ -347,7 +421,7 @@ void main() {
     // الجدول لا يقبل صورة، فتأتي في فرع جديد بعده.
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
-    await more('صورة أو شكل');
+    await more('صورة');
     await tester.runAsync(() async {
       await tester.tap(find.text('من صور الجهاز'));
       for (var i = 0; i < 12; i++) {

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/ui_lang.dart';
 import '../../app/theme.dart';
 import '../../math/equations.dart';
 import '../../models/exam.dart';
@@ -39,7 +40,7 @@ class QuestionTabs extends StatelessWidget {
               child: _Tab(
                 key: ValueKey(editor.paper.questions[i].id),
                 label: labels.question(i),
-                name: 'السؤال ${i + 1}',
+                name: '${say('السؤال', 'Question')} ${i + 1}',
                 selected: i == editor.index,
                 color: resting,
                 onColor: look.onColor,
@@ -47,7 +48,7 @@ class QuestionTabs extends StatelessWidget {
               ),
             ),
           IconButton(
-            tooltip: 'سؤال جديد',
+            tooltip: say('سؤال جديد', 'New question'),
             color: look.onColor,
             constraints: const BoxConstraints(minWidth: 52, minHeight: 52),
             onPressed: editor.addQuestion,
@@ -166,6 +167,7 @@ class _InsertBar extends StatelessWidget {
     const equation = 'equation';
     const verse = 'verse';
     const image = 'image';
+    const shape = 'shape';
     final subject = editor.paper.subject;
     final value = await showModalBottomSheet<Object>(
       context: context,
@@ -175,17 +177,24 @@ class _InsertBar extends StatelessWidget {
       backgroundColor: AppColors.surface,
       constraints: const BoxConstraints(maxWidth: 560),
       builder: (_) => _MoreSheet([
-        for (final type in kBasicTypes) (type, _iconOf(type), type.label),
-        (image, Icons.image_outlined, 'صورة أو شكل'),
+        (BranchType.table, _iconOf(BranchType.table), BranchType.table.label),
+        (shape, Icons.category_outlined, say('شكل هندسي', 'Shape')),
+        (image, Icons.image_outlined, say('صورة', 'Image')),
+        for (final type in kBasicTypes)
+          if (type != BranchType.table) (type, _iconOf(type), type.label),
         // المواد التي لا تحتاجهما عادةً تجدهما هنا.
-        if (!subject.usesQuran) (verse, Icons.menu_book_outlined, 'آية قرآنية'),
-        if (!subject.usesMath) (equation, Icons.functions, 'معادلة رياضية'),
+        if (!subject.usesQuran)
+          (verse, Icons.menu_book_outlined, say('آية قرآنية', 'Quran verse')),
+        if (!subject.usesMath)
+          (equation, Icons.functions, say('معادلة رياضية', 'Equation')),
       ]),
     );
     if (value is BranchType) {
       editor.insertBranch(value);
     } else if (value == image && context.mounted) {
       await addImage(context, editor);
+    } else if (value == shape && context.mounted) {
+      await addShape(context, editor);
     } else if (value == equation && context.mounted) {
       await insertEquation(context, editor);
     } else if (value == verse && context.mounted) {
@@ -207,38 +216,38 @@ class _InsertBar extends StatelessWidget {
               if (editor.paper.subject.usesMath)
                 _InsertButton(
                   icon: Icons.functions,
-                  label: 'معادلة',
+                  label: say('معادلة', 'Equation'),
                   onTap: () => insertEquation(context, editor),
                 ),
               if (editor.paper.subject.usesQuran)
                 _InsertButton(
                   icon: Icons.menu_book_outlined,
-                  label: 'آية',
+                  label: say('آية', 'Verse'),
                   onTap: () => insertVerse(context, editor),
                 ),
               _InsertButton(
                 icon: Icons.checklist_rtl,
-                label: 'اختيار',
+                label: say('اختيار', 'Choice'),
                 onTap: () => add(BranchType.choice),
               ),
               _InsertButton(
                 icon: Icons.rule,
-                label: 'صح وخطأ',
+                label: say('صح وخطأ', 'True/False'),
                 onTap: () => add(BranchType.trueFalse),
               ),
               _InsertButton(
                 icon: Icons.more_horiz,
-                label: 'فراغات',
+                label: say('فراغات', 'Blanks'),
                 onTap: () => add(BranchType.fillBlank),
               ),
               _InsertButton(
                 icon: Icons.question_mark,
-                label: 'علّل',
+                label: say('علّل', 'Reasons'),
                 onTap: () => add(BranchType.explain),
               ),
               _InsertButton(
                 icon: Icons.add,
-                label: 'المزيد',
+                label: say('المزيد', 'More'),
                 onTap: () => _more(context),
               ),
             ],
@@ -277,10 +286,10 @@ class _MoreSheet extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(8, 0, 8, 12),
             child: Text(
-              'إضافة',
+              say('إضافة', 'Add'),
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
             ),
           ),

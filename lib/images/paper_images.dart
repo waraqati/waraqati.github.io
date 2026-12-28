@@ -30,6 +30,19 @@ abstract final class PaperImages {
     return ExamImage(id: id, ratio: ratio);
   }
 
+  /// يحفظ رسماً جاهزاً، مثل الأشكال الهندسية.
+  static Future<(String id, double ratio)> addDrawing(ui.Image drawing) async {
+    final (width, height) = (drawing.width, drawing.height);
+    final pixels = await drawing.toByteData();
+    drawing.dispose();
+    if (pixels == null) throw const FormatException('ليست صورة');
+    final jpg = await compute(_encode, (pixels.buffer, width, height));
+    final id = newId();
+    await files.put(id, jpg);
+    _remember(id, jpg);
+    return (id, height / width);
+  }
+
   static Uint8List? cached(String id) => _memory[id];
 
   /// null إن لم تكن الصورة على هذا الجهاز.

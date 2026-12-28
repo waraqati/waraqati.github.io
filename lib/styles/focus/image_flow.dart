@@ -2,10 +2,14 @@ import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/ui_lang.dart';
 import '../../app/theme.dart';
 import '../../images/paper_images.dart';
 import '../../images/stored_image.dart';
 import '../../models/exam.dart';
+import '../../screens/shape_screen.dart';
+import '../../shapes/shape_painter.dart';
+import '../../shapes/geo_shape.dart';
 import '../../state/paper_editor.dart';
 import '../../widgets/notify.dart';
 import '../../widgets/pickers.dart';
@@ -33,10 +37,11 @@ Future<void> addImage(
   final source = phone
       ? await pickOne<ImageSource>(
           context,
-          title: 'إضافة صورة',
+          title: say('إضافة صورة', 'Add image'),
           values: const [ImageSource.gallery, ImageSource.camera],
-          label: (v) =>
-              v == ImageSource.gallery ? 'من صور الجهاز' : 'التقاط بالكاميرا',
+          label: (v) => v == ImageSource.gallery
+              ? say('من صور الجهاز', 'From gallery')
+              : say('التقاط بالكاميرا', 'Take a photo'),
           current: ImageSource.gallery,
         )
       // الحاسبة تفتح نافذة الملفات مباشرة.
@@ -49,12 +54,71 @@ Future<void> addImage(
     editor.setImage(itemId, image);
   } on FormatException {
     if (context.mounted) {
-      notify(context, 'تعذّر فتح هذا الملف. جرّب صورة JPG أو PNG');
+      notify(
+        context,
+        say(
+          'تعذّر فتح هذا الملف. جرّب صورة JPG أو PNG',
+          'Could not open this file. Try a JPG or PNG',
+        ),
+      );
     }
   } on Object catch (error) {
     debugPrint('image failed: $error');
     if (context.mounted) {
-      notify(context, 'لم تُحفظ الصورة. قد تكون مساحة الجهاز ممتلئة');
+      notify(
+        context,
+        say(
+          'لم تُحفظ الصورة. قد تكون مساحة الجهاز ممتلئة',
+          'Image not saved. The device may be full',
+        ),
+      );
+    }
+  }
+}
+
+/// شكل هندسي لآخر فقرة، أو تعديل شكل الفقرة [itemId].
+Future<void> addShape(
+  BuildContext context,
+  PaperEditor editor, {
+  String? itemId,
+}) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  final old = itemId == null ? null : editor.item(itemId)?.image;
+  final shape = await Navigator.of(context).push(
+    MaterialPageRoute<GeoShape>(
+      builder: (_) => Theme(
+        data: Theme.of(context),
+        child: ShapeScreen(initial: old?.shape),
+      ),
+    ),
+  );
+  if (shape == null) return;
+  try {
+    final (id, ratio) = await PaperImages.addDrawing(
+      await ShapeDrawing(shape).image(),
+    );
+    // الشكل العريض يحتاج عرضاً أكبر من المربع ليُقرأ.
+    final width = ratio < 0.2 ? 0.8 : (ratio < 0.8 ? 0.4 : 0.3);
+    editor.setImage(
+      itemId,
+      ExamImage(
+        id: id,
+        ratio: ratio,
+        width: old?.width ?? width,
+        place: old?.place ?? ImagePlace.center,
+        shape: shape,
+      ),
+    );
+  } on Object catch (error) {
+    debugPrint('shape failed: $error');
+    if (context.mounted) {
+      notify(
+        context,
+        say(
+          'لم يُحفظ الشكل. قد تكون مساحة الجهاز ممتلئة',
+          'Shape not saved. The device may be full',
+        ),
+      );
     }
   }
 }
@@ -87,7 +151,11 @@ Future<void> showImageSheet(
           ),
           onReplace: () async {
             Navigator.of(sheet).pop();
-            await addImage(context, editor, itemId: itemId);
+            await (image.shape == null ? addImage : addShape)(
+              context,
+              editor,
+              itemId: itemId,
+            );
           },
           onDelete: () {
             Navigator.of(sheet).pop();
@@ -122,22 +190,27 @@ class _ImageTools extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'الصورة',
+                  image.shape?.kind.label ?? say('الصورة', 'Image'),
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
                 ),
               ),
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('تم'),
+                child: Text(say('تم', 'Done')),
               ),
             ],
           ),
           const SizedBox(height: 8),
           Center(child: StoredImage(image, maxHeight: 180)),
           const SizedBox(height: 16),
-          Text('الحجم: $percent% من عرض الورقة'),
+          Text(
+            say(
+              'الحجم: $percent% من عرض الورقة',
+              'Size: $percent% of the paper width',
+            ),
+          ),
           Slider(
             value: image.width,
             min: ExamImage.minWidth,
@@ -179,15 +252,26 @@ class _ImageTools extends StatelessWidget {
           ListTile(
             contentPadding: EdgeInsets.zero,
             minTileHeight: 48,
-            leading: Icon(Icons.swap_horiz, color: accentOf(context)),
-            title: const Text('استبدال الصورة'),
+            leading: Icon(
+              image.shape == null ? Icons.swap_horiz : Icons.edit_outlined,
+              color: accentOf(context),
+            ),
+            title: Text(
+              image.shape == null
+                  ? say('استبدال الصورة', 'Replace image')
+                  : say('تعديل الشكل', 'Edit shape'),
+            ),
             onTap: onReplace,
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             minTileHeight: 48,
             leading: Icon(Icons.delete_outline, color: accentOf(context)),
-            title: const Text('حذف الصورة'),
+            title: Text(
+              image.shape == null
+                  ? say('حذف الصورة', 'Delete image')
+                  : say('حذف الشكل', 'Delete shape'),
+            ),
             onTap: onDelete,
           ),
         ],

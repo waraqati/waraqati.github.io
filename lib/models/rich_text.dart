@@ -71,7 +71,7 @@ const double minTextSize = 6;
 const double maxTextSize = 60;
 
 final RegExp _token = RegExp(
-  r'\[\[(\d{1,2}(?:\.5)?|#[0-9A-Fa-f]{6}|@(?:cairo|naskh|amiri|tajawal)):|\]\]|\*+|_+|\n',
+  r'\[\[(\d{1,2}(?:\.5)?|#[0-9A-Fa-f]{6}|@(?:cairo|naskh|amiri|tajawal|times|arial|almarai|scheherazade|kufi|ruqaa)):|\]\]|\*+|_+|\n',
 );
 
 /// نتيجة قراءة نص منسّق، لكل وحدة نصية فيه نمطها وهل هي علامة.

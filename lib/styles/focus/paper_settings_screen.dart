@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/ui_lang.dart';
 import '../../app/theme.dart';
 import '../../models/exam.dart';
 import '../../models/exam_labels.dart';
@@ -14,12 +15,12 @@ import '../../widgets/pickers.dart';
 enum PaperSection { header, font, footer, advanced }
 
 /// ألوان نص الورقة كلها داكنة بما يكفي للطباعة.
-const List<(int?, String)> _inks = [
-  (null, 'أسود'),
-  (0x1F2A44, 'كحلي'),
-  (0x1565C0, 'أزرق'),
-  (0x2E5E3E, 'أخضر داكن'),
-  (0x5D2E2E, 'بني'),
+List<(int?, String)> get _inks => [
+  (null, say('أسود', 'Black')),
+  (0x1F2A44, say('كحلي', 'Navy')),
+  (0x1565C0, say('أزرق', 'Blue')),
+  (0x2E5E3E, say('أخضر داكن', 'Dark green')),
+  (0x5D2E2E, say('بني', 'Brown')),
 ];
 
 String _inkName(int? color) => _inks
@@ -35,12 +36,12 @@ String _inkName(int? color) => _inks
 /// الشكل الحالي في سطر واحد.
 String printStyleSummary(PrintStyle style) => [
   style.font.label,
-  if (style.boldAll) 'غامق',
+  if (style.boldAll) say('غامق', 'Bold'),
   _inkName(style.color),
-  if (style.basmala) 'بسملة',
-  if (style.border) 'إطار',
-  if (style.signatures) 'تواقيع',
-].join('، ');
+  if (style.basmala) say('بسملة', 'Basmala'),
+  if (style.border) say('إطار', 'Border'),
+  if (style.signatures) say('تواقيع', 'Signatures'),
+].join(say('، ', ', '));
 
 /// كل ما يخص الورقة في مكان واحد: الترويسة ومعلوماتها، والخط، والتذييل.
 ///
@@ -74,7 +75,7 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('إعدادات الورقة')),
+    appBar: AppBar(title: Text(say('إعدادات الورقة', 'Paper settings'))),
     bottomNavigationBar: widget.onPreview == null
         ? null
         : SafeArea(
@@ -86,7 +87,7 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
                   child: FilledButton.icon(
                     onPressed: widget.onPreview,
                     icon: const Icon(Icons.print_outlined),
-                    label: const Text('معاينة الورقة'),
+                    label: Text(say('معاينة الورقة', 'Preview paper')),
                   ),
                 ),
               ),
@@ -115,7 +116,7 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
     final size = formatNumber(_paper.fontSize);
     String list(List<String> parts, String none) {
       final filled = parts.where((p) => p.trim().isNotEmpty);
-      return filled.isEmpty ? none : filled.join('، ');
+      return filled.isEmpty ? none : filled.join(say('، ', ', '));
     }
 
     return Column(
@@ -124,52 +125,63 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
         _section(
           PaperSection.header,
           Icons.vertical_align_top,
-          'معلومات الورقة والترويسة',
+          say('معلومات الورقة والترويسة', 'Paper details and header'),
           list([
             _paper.subject.label,
-            _paper.grade,
+            gradeName(_paper.grade),
             _paper.school,
             if (_paper.total != null) totalLabel(_paper.total),
-            if (_paper.form.isNotEmpty) 'نموذج ${_paper.form}',
-            if (!style.header) 'الترويسة مخفية',
+            if (_paper.form.isNotEmpty)
+              '${say('نموذج', 'Form')} ${_paper.form}',
+            if (!style.header) say('الترويسة مخفية', 'Header hidden'),
           ], ''),
           _header,
         ),
         _section(
           PaperSection.font,
           Icons.text_fields,
-          'خط الأسئلة',
-          '${style.font.label}، $size، ${style.boldAll ? 'غامق' : 'عادي'}'
-              '، ${_inkName(style.color)}',
+          say('خط الأسئلة', 'Question font'),
+          [
+            style.font.label,
+            size,
+            style.boldAll ? say('غامق', 'Bold') : say('عادي', 'Regular'),
+            _inkName(style.color),
+          ].join(say('، ', ', ')),
           _font,
         ),
         _section(
           PaperSection.footer,
           Icons.vertical_align_bottom,
-          'التذييل',
+          say('التذييل', 'Footer'),
           list([
             _paper.teacher,
             style.footerText,
-            if (style.signatures) 'التواقيع',
-            if (style.pageNumbers) 'أرقام الصفحات',
-          ], 'بلا تذييل'),
+            if (style.signatures) say('التواقيع', 'Signatures'),
+            if (style.pageNumbers) say('أرقام الصفحات', 'Page numbers'),
+          ], say('بلا تذييل', 'No footer')),
           _footer,
         ),
         _section(
           PaperSection.advanced,
           Icons.tune,
-          'خيارات متقدمة',
-          list([
-            if (style.shadedTitles) 'تظليل',
-            if (style.separators) 'فاصل',
-            if (style.border) 'إطار',
-          ], 'الترقيم والإطار والفواصل'),
+          say('خيارات متقدمة', 'Advanced'),
+          list(
+            [
+              if (style.shadedTitles) say('تظليل', 'Shading'),
+              if (style.separators) say('فاصل', 'Separator'),
+              if (style.border) say('إطار', 'Border'),
+            ],
+            say('الترقيم والإطار والفواصل', 'Numbering, border and separators'),
+          ),
           _advanced,
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(8, 4, 8, 0),
           child: Text(
-            'الخط والترويسة والتذييل تنتقل تلقائياً إلى ورقتك التالية.',
+            say(
+              'الخط والترويسة والتذييل تنتقل تلقائياً إلى ورقتك التالية.',
+              'Font, header and footer carry over to your next paper.',
+            ),
             style: TextStyle(fontSize: 13, height: 1.7, color: AppColors.muted),
           ),
         ),
@@ -250,14 +262,14 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
 
   List<Widget> _font() => [
     _pick<PrintFont>(
-      'نوع الخط',
+      say('نوع الخط', 'Font'),
       _style.font,
       PrintFont.values,
       (font) => font.label,
       (v) => _style.font = v,
     ),
     _pick<double>(
-      'حجم الخط',
+      say('حجم الخط', 'Font size'),
       _paper.fontSize,
       {
         for (var s = ExamDraft.minFontSize; s <= ExamDraft.maxFontSize; s++) s,
@@ -267,22 +279,29 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
       (v) => _paper.fontSize = v,
     ),
     _pick<(int?, String)>(
-      'لون النص',
+      say('لون النص', 'Text colour'),
       (_style.color, _inkName(_style.color)),
       _inks,
       (ink) => ink.$2,
       (v) => _style.color = v.$1,
     ),
-    _flag('غامق لكل النص', _style.boldAll, (v) => _style.boldAll = v),
     _flag(
-      'صفحة واحدة',
+      say('غامق لكل النص', 'All text bold'),
+      _style.boldAll,
+      (v) => _style.boldAll = v,
+    ),
+    _flag(
+      say('صفحة واحدة', 'One page'),
       _paper.onePage,
       (v) => _paper.onePage = v,
-      note: 'يصغّر الخط حتى تتسع الورقة في صفحة',
+      note: say(
+        'يصغّر الخط حتى تتسع الورقة في صفحة',
+        'Shrinks the font to fit one page',
+      ),
     ),
     if (_paper.onePage)
       _pick<double>(
-        'أصغر خط عند التصغير',
+        say('أصغر خط عند التصغير', 'Smallest font when shrinking'),
         _style.minFontSize,
         const [8, 9, 10, 11, 12, 13, 14],
         formatNumber,
@@ -293,55 +312,75 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
   List<Widget> _header() {
     final shown = _style.header;
     return [
+      _pick<String>(
+        say('لغة الورقة', 'Paper language'),
+        _paper.english ? 'en' : 'ar',
+        const ['ar', 'en'],
+        (v) => v == 'en' ? 'English' : say('العربية', 'Arabic'),
+        (v) => _paper.retitle(() => _paper.language = v),
+      ),
       _field(
-        'اسم الورقة في «أوراقي»',
+        say('اسم الورقة في «أوراقي»', 'Paper name in My papers'),
         _paper.title,
         'title',
         (v) => _paper.title = v,
       ),
       if (shown) ...[
         _field(
-          'اسم المدرسة',
+          say('اسم المدرسة', 'School name'),
           _paper.school,
           'school',
           (v) => _paper.school = v,
-          hint: 'مثل: ثانوية البصرة للبنين',
+          hint: say(
+            'مثل: ثانوية البصرة للبنين',
+            'e.g. Basra High School for Boys',
+          ),
         ),
         _field(
-          'الزمن',
+          say('الزمن', 'Time'),
           _paper.duration,
           'duration',
           (v) => _paper.duration = v,
-          hint: 'مثل: ساعة واحدة',
+          hint: say('مثل: ساعة واحدة', 'e.g. One hour'),
         ),
       ],
       _pick<Subject>(
-        'المادة',
+        say('المادة', 'Subject'),
         _paper.subject,
         Subject.values,
         (subject) => subject.fullName,
-        (v) => _paper.subject = v,
+        (v) => _paper.retitle(() => _paper.subject = v),
       ),
-      _row('الصف', _paper.grade.isEmpty ? 'اختر الصف' : _paper.grade, () async {
-        final value = await pickGrade(context, _paper.grade);
-        if (value != null && mounted) {
-          _editor.edit(() => _paper.grade = value);
-        }
-      }),
+      _row(
+        say('الصف', 'Class'),
+        _paper.grade.isEmpty
+            ? say('اختر الصف', 'Choose the class')
+            : gradeName(_paper.grade),
+        () async {
+          final value = await pickGrade(context, _paper.grade);
+          if (value != null && mounted) {
+            _editor.edit(() => _paper.grade = value);
+          }
+        },
+      ),
       _pick<PaperKind>(
-        'نوع الورقة',
+        say('نوع الورقة', 'Paper type'),
         _paper.kind,
         PaperKind.values,
         (kind) => kind.label,
-        (v) => _paper.kind = v,
+        (v) => _paper.retitle(() => _paper.kind = v),
       ),
-      const _Head('الدرجة والنموذج'),
-      _row('درجة الامتحان', totalLabel(_paper.total), () async {
-        final value = await pickTotal(context, _paper.total);
-        if (value != null && mounted) {
-          _editor.edit(() => _paper.total = value == 0 ? null : value);
-        }
-      }),
+      _Head(say('الدرجة والنموذج', 'Marks and form')),
+      _row(
+        say('درجة الامتحان', 'Exam total'),
+        totalLabel(_paper.total),
+        () async {
+          final value = await pickTotal(context, _paper.total);
+          if (value != null && mounted) {
+            _editor.edit(() => _paper.total = value == 0 ? null : value);
+          }
+        },
+      ),
       if (_paper.questions.length > 1) _requiredPicker(),
       if (_editor.scheme.problem case final problem?)
         Padding(
@@ -352,38 +391,50 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
           ),
         ),
       if (shown) _formPicker(),
-      const _Head('شكل الترويسة'),
-      _flag('إظهار الترويسة', shown, (v) => _style.header = v),
-      _flag('البسملة', _style.basmala, (v) => _style.basmala = v),
+      _Head(say('شكل الترويسة', 'Header layout')),
+      _flag(
+        say('إظهار الترويسة', 'Show header'),
+        shown,
+        (v) => _style.header = v,
+      ),
+      if (!_paper.english || _style.basmala)
+        _flag(
+          say('البسملة', 'Basmala'),
+          _style.basmala,
+          (v) => _style.basmala = v,
+        ),
       if (shown) ...[
         _flag(
-          'سطر اسم الطالب',
+          say('سطر اسم الطالب', 'Student name line'),
           _style.studentLine,
           (v) => _style.studentLine = v,
-          note: 'الاسم والشعبة والتاريخ',
+          note: say('الاسم والشعبة والتاريخ', 'Name, section and date'),
         ),
         const SizedBox(height: 8),
         _field(
-          'عنوان الامتحان وسط الترويسة',
+          say('عنوان الامتحان وسط الترويسة', 'Exam title in the header'),
           _paper.heading,
           'heading',
           (v) => _paper.heading = v,
           hint: ExamLabels.of(_paper).kind(_paper.kind),
         ),
         _field(
-          'الجهة فوق اسم المدرسة',
+          say('الجهة فوق اسم المدرسة', 'Authority above the school'),
           _style.authority,
           'authority',
           (v) => _style.authority = v,
-          hint: 'مثل: مديرية تربية البصرة',
+          hint: say(
+            'مثل: مديرية تربية البصرة',
+            'e.g. Basra Directorate of Education',
+          ),
         ),
       ],
       if (shown || _style.basmala) ...[
-        const _Head('خط الترويسة'),
+        _Head(say('خط الترويسة', 'Header font')),
         ..._zoneFont(
           () => _style.headerFont,
           bold: _style.boldAll,
-          note: 'العنوان غامق دائماً',
+          note: say('العنوان غامق دائماً', 'The title is always bold'),
         ),
       ],
     ];
@@ -396,22 +447,23 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
     String? note,
   }) {
     final now = zone();
-    (PrintFont?, String) font(PrintFont? f) => (f, f?.label ?? 'مثل الأسئلة');
+    (PrintFont?, String) font(PrintFont? f) =>
+        (f, f?.label ?? say('مثل الأسئلة', 'Same as questions'));
     (double?, String) size(double? s) =>
-        (s, s == null ? 'تلقائي' : formatNumber(s));
-    const same = (null, 'مثل الأسئلة');
+        (s, s == null ? say('تلقائي', 'Automatic') : formatNumber(s));
+    final same = (null, say('مثل الأسئلة', 'Same as questions'));
     // الأسود هنا قيمة صريحة، فالأسئلة قد تكون بلون آخر.
     final inks = [for (final (color, name) in _inks) (color ?? 0, name)];
     return [
       _pick<(PrintFont?, String)>(
-        'نوع الخط',
+        say('نوع الخط', 'Font'),
         font(now.font),
         [font(null), for (final f in PrintFont.values) font(f)],
         (f) => f.$2,
         (v) => zone().font = v.$1,
       ),
       _pick<(double?, String)>(
-        'حجم الخط',
+        say('حجم الخط', 'Font size'),
         size(now.size),
         [
           size(null),
@@ -421,7 +473,7 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
         (v) => zone().size = v.$1,
       ),
       _pick<(int?, String)>(
-        'لون النص',
+        say('لون النص', 'Text colour'),
         now.color == null
             ? same
             : (
@@ -433,40 +485,53 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
         (ink) => ink.$2,
         (v) => zone().color = v.$1,
       ),
-      _flag('غامق', now.bold ?? bold, (v) => zone().bold = v, note: note),
+      _flag(
+        say('غامق', 'Bold'),
+        now.bold ?? bold,
+        (v) => zone().bold = v,
+        note: note,
+      ),
     ];
   }
 
   List<Widget> _footer() => [
-    _field('اسم المدرّس', _paper.teacher, 'teacher', (v) => _paper.teacher = v),
     _field(
-      'عبارة في آخر الورقة',
+      say('اسم المدرّس', 'Teacher name'),
+      _paper.teacher,
+      'teacher',
+      (v) => _paper.teacher = v,
+    ),
+    _field(
+      say('عبارة في آخر الورقة', 'Closing line'),
       _style.footerText,
       'footer',
       (v) => _style.footerText = v,
-      hint: 'مثل: مع تمنياتي لكم بالنجاح',
+      hint: say('مثل: مع تمنياتي لكم بالنجاح', 'e.g. Good luck'),
     ),
     _flag(
-      'توقيع المدرّس والمدير',
+      say('توقيع المدرّس والمدير', 'Teacher and principal signatures'),
       _style.signatures,
       (v) => _style.signatures = v,
     ),
     if (_style.signatures) ...[
       const SizedBox(height: 8),
       _field(
-        'اسم المدير',
+        say('اسم المدير', 'Principal name'),
         _style.principal,
         'principal',
         (v) => _style.principal = v,
       ),
     ],
     _flag(
-      'أرقام الصفحات',
+      say('أرقام الصفحات', 'Page numbers'),
       _style.pageNumbers,
       (v) => _style.pageNumbers = v,
-      note: 'تظهر إن زادت الورقة على صفحة',
+      note: say(
+        'تظهر إن زادت الورقة على صفحة',
+        'Shown when there is more than one page',
+      ),
     ),
-    const _Head('خط التذييل'),
+    _Head(say('خط التذييل', 'Footer font')),
     ..._zoneFont(() => _style.footerFont, bold: true),
   ];
 
@@ -474,7 +539,7 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
     final english = ExamLabels.of(_paper).english;
     return [
       _pick<QuestionNumbering>(
-        'ترقيم الأسئلة',
+        say('ترقيم الأسئلة', 'Question numbering'),
         _style.numbering,
         QuestionNumbering.values,
         (n) => english
@@ -484,22 +549,29 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
       ),
       if (!english)
         _flag(
-          'أرقام عربية ١٢٣',
+          say('أرقام عربية ١٢٣', 'Arabic digits'),
           _style.arabicDigits,
           (v) => _style.arabicDigits = v,
-          note: 'للترقيم والدرجات، ولا تغيّر ما كتبته في الأسئلة',
+          note: say(
+            'للترقيم والدرجات، ولا تغيّر ما كتبته في الأسئلة',
+            'For numbering and marks only',
+          ),
         ),
       _flag(
-        'تظليل عناوين الأسئلة',
+        say('تظليل عناوين الأسئلة', 'Shade question titles'),
         _style.shadedTitles,
         (v) => _style.shadedTitles = v,
       ),
       _flag(
-        'خط فاصل بين الأسئلة',
+        say('خط فاصل بين الأسئلة', 'Line between questions'),
         _style.separators,
         (v) => _style.separators = v,
       ),
-      _flag('إطار حول الصفحة', _style.border, (v) => _style.border = v),
+      _flag(
+        say('إطار حول الصفحة', 'Page border'),
+        _style.border,
+        (v) => _style.border = v,
+      ),
     ];
   }
 
@@ -509,10 +581,12 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
     final count = _paper.questions.length;
     final need = MarkScheme.neededQuestions(_paper, all: true);
     return _pick<int>(
-      'الترك بين الأسئلة',
+      say('الترك بين الأسئلة', 'Choice of questions'),
       need ?? count,
       [for (var n = count; n >= 1; n--) n],
-      (n) => n == count ? 'يجيب عن الكل' : 'يجيب عن $n من $count',
+      (n) => n == count
+          ? say('يجيب عن الكل', 'Answer all')
+          : say('يجيب عن $n من $count', 'Answer $n of $count'),
       (n) => _paper.required = n == count ? null : n,
     );
   }
@@ -522,7 +596,7 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('رمز النموذج', style: TextStyle(fontSize: 16)),
+        Text(say('رمز النموذج', 'Form'), style: TextStyle(fontSize: 16)),
         const SizedBox(height: 8),
         SegmentedButton<String>(
           showSelectedIcon: false,
@@ -533,7 +607,7 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
             for (final form in ExamDraft.forms)
               ButtonSegment(
                 value: form,
-                label: Text(form.isEmpty ? 'بدون' : form),
+                label: Text(form.isEmpty ? say('بدون', 'None') : form),
               ),
           ],
           selected: {_paper.form},
@@ -559,6 +633,14 @@ class _PaperSettingsScreenState extends State<PaperSettingsScreen> {
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
+        // ما كتبه المدرس لا يُترجم آلياً، فنخبره أن يكتبه بالإنكليزية.
+        helperText:
+            _paper.english &&
+                key != 'title' &&
+                RegExp('[\u0621-\u064A]').hasMatch(value)
+            ? 'Still in Arabic. Type it in English'
+            : null,
+        helperStyle: TextStyle(color: AppColors.danger),
         labelStyle: TextStyle(color: AppColors.muted),
         floatingLabelBehavior: hint == null
             ? FloatingLabelBehavior.auto

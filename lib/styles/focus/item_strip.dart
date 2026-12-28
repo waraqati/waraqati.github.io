@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/ui_lang.dart';
 import '../../app/theme.dart';
 import '../../models/exam.dart';
 import '../../state/paper_editor.dart';
@@ -43,7 +44,9 @@ class ItemStrip extends StatelessWidget {
     );
     return TextFieldTapRegion(
       child: Directionality(
-        textDirection: TextDirection.rtl,
+        textDirection: UiLang.english.value
+            ? TextDirection.ltr
+            : TextDirection.rtl,
         child: Container(
           margin: const EdgeInsets.only(top: 4),
           decoration: BoxDecoration(
@@ -57,12 +60,15 @@ class ItemStrip extends StatelessWidget {
                 children: [
                   add(
                     branch.type.addLabel,
-                    'إضافة ${branch.type.addLabel} بعدها',
+                    say(
+                      'إضافة ${branch.type.addLabel} بعدها',
+                      'Add after this',
+                    ),
                     () => editor.addItem(branch, afterId: item.id),
                   ),
                   add(
-                    'فرع',
-                    'إضافة فرع جديد',
+                    say('فرع', 'Branch'),
+                    say('إضافة فرع جديد', 'Add a branch'),
                     () => editor.addBranchAfter(branch.id),
                   ),
                 ],
@@ -73,13 +79,17 @@ class ItemStrip extends StatelessWidget {
                   children: [
                     Flexible(
                       child: Text(
-                        'أسطر',
+                        say('أسطر', 'Lines'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 14, color: AppColors.muted),
                       ),
                     ),
-                    step(Icons.remove, 'إنقاص أسطر الإجابة', lines - 1),
+                    step(
+                      Icons.remove,
+                      say('إنقاص أسطر الإجابة', 'Fewer answer lines'),
+                      lines - 1,
+                    ),
                     ConstrainedBox(
                       constraints: const BoxConstraints(minWidth: 20),
                       child: Text(
@@ -91,7 +101,11 @@ class ItemStrip extends StatelessWidget {
                         ),
                       ),
                     ),
-                    step(Icons.add, 'زيادة أسطر الإجابة', lines + 1),
+                    step(
+                      Icons.add,
+                      say('زيادة أسطر الإجابة', 'More answer lines'),
+                      lines + 1,
+                    ),
                   ],
                 ),
             ],

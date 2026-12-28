@@ -1,3 +1,4 @@
+import '../app/ui_lang.dart';
 import 'exam.dart';
 import 'print_style.dart';
 import 'subject.dart';
@@ -6,25 +7,37 @@ import 'subject.dart';
 class ExamLabels {
   const ExamLabels({required this.english});
 
-  factory ExamLabels.of(ExamDraft paper) =>
-      ExamLabels(english: paper.subject == Subject.english);
+  factory ExamLabels.of(ExamDraft paper) => ExamLabels(english: paper.english);
 
   final bool english;
 
   static const _arabicLetters = 'أبجدهوزحطي';
   static const _latinLetters = 'ABCDEFGHIJ';
 
-  String kind(PaperKind kind) => !english
-      ? kind.label
-      : switch (kind) {
-          PaperKind.daily => 'Daily Exam',
-          PaperKind.monthly => 'Monthly Exam',
-          PaperKind.midterm => 'Mid-Year Exam',
-          PaperKind.finalExam => 'Final Exam',
-          PaperKind.review => 'Review',
-        };
+  String kind(PaperKind kind) => !english ? kind.arabic : kind.english;
 
-  String subject(Subject subject) => english ? 'English' : subject.fullName;
+  String subject(Subject subject) =>
+      english ? subject.englishName : subject.arabicName;
+
+  String grade(String grade) => english ? _grades[grade] ?? grade : grade;
+
+  static const Map<String, String> _grades = {
+    'الأول الابتدائي': 'First Primary',
+    'الثاني الابتدائي': 'Second Primary',
+    'الثالث الابتدائي': 'Third Primary',
+    'الرابع الابتدائي': 'Fourth Primary',
+    'الخامس الابتدائي': 'Fifth Primary',
+    'السادس الابتدائي': 'Sixth Primary',
+    'الأول المتوسط': 'First Intermediate',
+    'الثاني المتوسط': 'Second Intermediate',
+    'الثالث المتوسط': 'Third Intermediate',
+    'الرابع العلمي': 'Fourth Scientific',
+    'الخامس العلمي': 'Fifth Scientific',
+    'السادس العلمي': 'Sixth Scientific',
+    'الرابع الأدبي': 'Fourth Literary',
+    'الخامس الأدبي': 'Fifth Literary',
+    'السادس الأدبي': 'Sixth Literary',
+  };
 
   String marks(double value) => english
       ? '${formatNumber(value)} ${value == 1 ? 'mark' : 'marks'}'
@@ -109,6 +122,10 @@ class ExamLabels {
     BranchType.table => english ? 'Complete the table' : 'أكمل الجدول الآتي',
   };
 }
+
+/// اسم الصف بلغة الشاشة. المحفوظ في الورقة هو العربي دائماً.
+String gradeName(String grade) =>
+    ExamLabels(english: UiLang.english.value).grade(grade);
 
 String formatNumber(double value) => value == value.roundToDouble()
     ? value.toInt().toString()

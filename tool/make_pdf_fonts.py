@@ -112,7 +112,47 @@ def positions(source, cmap):
     return {'single': single, 'stacked': stacked, 'shaddaHeight': height}
 
 
-def prepare(source, name):
+def shaped(source, font):
+    """شكل كل حرف كما يرسمه HarfBuzz. الشكل المركّب من عدة رسوم (نقاط منفصلة،
+    لام ألف) يصير رسماً واحداً جديداً."""
+    import uharfbuzz as hb
+    from fontTools.pens.ttGlyphPen import TTGlyphPen
+
+    face = hb.Font(hb.Face(hb.Blob.from_file_path(source)))
+    order = font.getGlyphOrder()[:]
+    glyphs, out = font.getGlyphSet(), {}
+    todo = [(form, chr(letter), i) for letter, forms in FORMS.items()
+            for i, form in enumerate(forms)]
+    todo += [(form + i, '\u0644' + chr(alef), i)
+             for alef, form in LAM_ALEF.items() for i in (0, 1)]
+    for form, text, i in todo:
+        buf = hb.Buffer()
+        buf.add_str((ZWJ if i in (1, 3) else '') + text + (ZWJ if i in (2, 3) else ''))
+        buf.guess_segment_properties()
+        hb.shape(face, buf, {'dlig': False})
+        x, parts = 0, []
+        for info, pos in zip(buf.glyph_infos, buf.glyph_positions):
+            glyph = order[info.codepoint]
+            if font['glyf'][glyph].numberOfContours:
+                parts.append((glyph, x + pos.x_offset, pos.y_offset))
+            x += pos.x_advance
+        if len(parts) == 1 and parts[0][1:] == (0, 0) \
+                and font['hmtx'][parts[0][0]][0] == x:
+            out[form] = parts[0][0]
+            continue
+        pen = TTGlyphPen(glyphs)
+        for glyph, dx, dy in parts:
+            pen.addComponent(glyph, (1, 0, 0, 1, dx, dy))
+        name = f'form{form:04X}'
+        font.setGlyphOrder([*font.getGlyphOrder(), name])
+        font['glyf'][name] = pen.glyph()
+        font['glyf'][name].recalcBounds(font['glyf'])
+        font['hmtx'][name] = (x, font['glyf'][name].xMin)
+        out[form] = name
+    return out
+
+
+def prepare(source, name, shape=False):
     font = TTFont(source)
     cmap = font.getBestCmap()
     tables = [single(font, t) for t in ('fina', 'init', 'medi')]
@@ -125,6 +165,8 @@ def prepare(source, name):
         for cp, glyph in zip(forms, glyphs):
             if cp not in cmap:
                 added[cp] = glyph
+    if shape:
+        added = shaped(source, font)
     for table in font['cmap'].tables:
         if table.isUnicode() and table.format != 14:
             table.cmap.update(added)
@@ -160,5 +202,9 @@ def symbols(source):
 if __name__ == '__main__':
     # python3 tool/make_pdf_fonts.py Name=source.ttf ... symbols=DejaVuSans.ttf
     for arg in sys.argv[1:]:
+        # «+» بعد الاسم: أشكال الحروف كما يرسمها HarfBuzz (للكوفي والرقعة).
         name, source = arg.split('=', 1)
-        symbols(source) if name == 'symbols' else prepare(source, name)
+        if name == 'symbols':
+            symbols(source)
+        else:
+            prepare(source, name.rstrip('+'), shape=name.endswith('+'))

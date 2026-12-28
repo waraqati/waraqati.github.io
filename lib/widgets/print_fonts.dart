@@ -9,6 +9,12 @@ class PrintFonts {
   /// خط الواجهة حتى يكتمل التحميل، وإلا جلب المتصفح خطاً من الإنترنت.
   static const List<String> fallback = ['Alexandria'];
 
+  /// ومعه خط الحروف العربية للخطوط اللاتينية.
+  static List<String> fallbackOf(PrintFont font) => [
+    if (font.arabic case final arabic?) family(arabic),
+    ...fallback,
+  ];
+
   /// اسم الخط للاستعمال في TextStyle. يظهر النص بخط الواجهة حتى يكتمل.
   static String family(PrintFont font) {
     final name = 'Print${font.file}';

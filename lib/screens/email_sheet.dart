@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../app/ui_lang.dart';
 import '../app/theme.dart';
 import '../state/subscriber.dart';
 
@@ -19,7 +20,7 @@ Future<bool> ensureEmail(BuildContext context) async {
     unawaited(subscriber.sync());
     return true;
   }
-  return askEmail(context, action: 'متابعة');
+  return askEmail(context, action: say('متابعة', 'Continue'));
 }
 
 Future<bool> askEmail(BuildContext context, {required String action}) async {
@@ -108,14 +109,17 @@ class _EmailSheetState extends State<_EmailSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'إيميلك',
+          Text(
+            say('إيميلك', 'Your email'),
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 6),
           Text(
-            'نطلبه مرة واحدة على هذا الجهاز، بلا كلمة سر. يصل إيميلك إلى '
-            'صاحب التطبيق لمعرفة عدد المشتركين فقط.',
+            say(
+              'نطلبه مرة واحدة على هذا الجهاز، بلا كلمة سر. يصل إيميلك إلى '
+                  'صاحب التطبيق لمعرفة عدد المشتركين فقط.',
+              'Asked once on this device, no password. Your email reaches the app owner only to count subscribers.',
+            ),
             style: TextStyle(fontSize: 14, height: 1.7, color: AppColors.muted),
           ),
           const SizedBox(height: 16),
@@ -136,7 +140,7 @@ class _EmailSheetState extends State<_EmailSheet> {
             },
             onSubmitted: (_) => _submit(),
             decoration: InputDecoration(
-              labelText: 'الإيميل',
+              labelText: say('الإيميل', 'Email'),
               floatingLabelBehavior: FloatingLabelBehavior.always,
               hintText: 'name@gmail.com',
               hintTextDirection: TextDirection.ltr,
@@ -149,7 +153,9 @@ class _EmailSheetState extends State<_EmailSheet> {
             TextButton.icon(
               onPressed: _choose,
               icon: const Icon(Icons.account_circle_outlined),
-              label: const Text('اختيار من حسابات الجهاز'),
+              label: Text(
+                say('اختيار من حسابات الجهاز', 'Choose from device accounts'),
+              ),
             ),
           ],
           const SizedBox(height: 14),

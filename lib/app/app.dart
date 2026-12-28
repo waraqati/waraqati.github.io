@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../images/paper_images.dart';
+import 'ui_lang.dart';
 import '../state/home_controller.dart';
 import '../state/owner.dart';
 import '../state/papers_store.dart';
@@ -59,12 +60,14 @@ class _WaraqatiAppState extends State<WaraqatiApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _look.addListener(_apply);
+    UiLang.english.addListener(_rebuild);
     AppColors.palette = _palette;
   }
 
   @override
   void dispose() {
     _look.removeListener(_apply);
+    UiLang.english.removeListener(_rebuild);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -82,14 +85,21 @@ class _WaraqatiAppState extends State<WaraqatiApp> with WidgetsBindingObserver {
     final next = _palette;
     if (next != AppColors.palette) {
       AppColors.palette = next;
-      void rebuild(Element element) {
-        element
-          ..markNeedsBuild()
-          ..visitChildren(rebuild);
-      }
-
-      (context as Element).visitChildren(rebuild);
+      _rebuild();
+    } else {
+      setState(() {});
     }
+  }
+
+  /// النصوص والألوان تُقرأ مباشرة، فتبديلها يعيد بناء كل الشاشات المفتوحة.
+  void _rebuild() {
+    void rebuild(Element element) {
+      element
+        ..markNeedsBuild()
+        ..visitChildren(rebuild);
+    }
+
+    (context as Element).visitChildren(rebuild);
     setState(() {});
   }
 
@@ -108,8 +118,9 @@ class _WaraqatiAppState extends State<WaraqatiApp> with WidgetsBindingObserver {
         child: child!,
       ),
       // اللغة العربية تجعل كل الشاشات من اليمين إلى اليسار تلقائياً.
-      locale: const Locale('ar'),
-      supportedLocales: const [Locale('ar')],
+      // والورقة الإنكليزية وحدها تقلبها إلى اليسار ما دامت مفتوحة.
+      locale: Locale(UiLang.english.value ? 'en' : 'ar'),
+      supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: const FocusHome(),
     );

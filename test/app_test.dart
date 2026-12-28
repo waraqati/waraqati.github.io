@@ -245,7 +245,11 @@ void main() {
     await tester.tap(find.text('ابدأ الورقة'));
     await tester.pumpAndSettle();
     expect(find.text('Q1'), findsOneWidget);
-    await tester.tap(find.text('اختيار'));
+    // كل كتابة في شاشة الورقة الإنكليزية إنكليزية.
+    for (final text in tester.widgetList<Text>(find.byType(Text))) {
+      expect(text.data ?? '', isNot(contains(RegExp('[ء-ي]'))));
+    }
+    await tester.tap(find.text('Choice'));
     await tester.pumpAndSettle();
     expect(find.text('Choose the correct answer'), findsOneWidget);
     expect(find.text('A)'), findsOneWidget);

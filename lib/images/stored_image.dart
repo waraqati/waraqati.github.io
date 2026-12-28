@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../app/ui_lang.dart';
 import '../app/theme.dart';
 import '../models/exam.dart';
 import 'paper_images.dart';
@@ -55,7 +56,7 @@ class _StoredImageState extends State<StoredImage> {
               child: Center(
                 child: state.connectionState == ConnectionState.done
                     ? Text(
-                        'الصورة غير موجودة',
+                        say('الصورة غير موجودة', 'Image not found'),
                         style: TextStyle(color: AppColors.muted),
                       )
                     : null,

@@ -25,6 +25,7 @@ class _FamilyFiles {
 /// ملفات الخطوط كما تُقرأ من الحزمة. كل خط يُحمّل مرة واحدة.
 class PdfFontFiles {
   PdfFontFiles._(
+    this._font,
     this._main,
     this._others,
     this._symbols,
@@ -45,10 +46,16 @@ class PdfFontFiles {
     // بالتتابع: Future.wait لا يعمل مع المستقبلات المتزامنة لحزمة الملفات.
     final main = await _family(font);
     final extra = <PrintFont, _FamilyFiles>{};
-    for (final other in others) {
+    for (final other in {
+      ...others,
+      // الخط اللاتيني يحتاج خطاً لحروفه العربية.
+      ?font.arabic,
+      for (final other in others) ?other.arabic,
+    }) {
       if (other != font) extra[other] = await _family(other);
     }
     return PdfFontFiles._(
+      font,
       main,
       extra,
       _symbolsFile ??= await rootBundle.load('assets/pdf/Symbols.ttf'),
@@ -84,6 +91,7 @@ class PdfFontFiles {
     ]);
   }
 
+  final PrintFont _font;
   final _FamilyFiles _main;
   final Map<PrintFont, _FamilyFiles> _others;
   final ByteData _symbols;
@@ -98,6 +106,7 @@ class PdfFontFiles {
     },
     FontFace(PdfTtfFont(document, _symbols), null),
     FontFace(PdfTtfFont(document, _math), null),
+    font: _font,
     quran: _quran,
     quranFace: _quran == null
         ? null
@@ -129,6 +138,7 @@ class PdfFonts {
     this.others,
     this.symbols,
     this.math, {
+    this.font = PrintFont.cairo,
     this.quran,
     this.quranFace,
   });
@@ -137,6 +147,8 @@ class PdfFonts {
   final QuranShapes? quran;
   final FontFace? quranFace;
 
+  /// خط الورقة.
+  final PrintFont font;
   final FontFamily main;
   final Map<PrintFont, FontFamily> others;
   final FontFace symbols;
@@ -151,6 +163,11 @@ class PdfFonts {
   FontFace faceFor(int rune, {required bool bold, PrintFont? font}) {
     final main = family(font).weight(bold: bold);
     if (main.font.isRuneSupported(rune)) return main;
+    final arabic = (font ?? this.font).arabic;
+    if (arabic != null) {
+      final face = family(arabic).weight(bold: bold);
+      if (face.font.isRuneSupported(rune)) return face;
+    }
     if (symbols.font.isRuneSupported(rune)) return symbols;
     missing.add(rune);
     return main;

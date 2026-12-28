@@ -1,3 +1,4 @@
+import '../../app/ui_lang.dart';
 import '../../models/exam.dart';
 import '../../models/exam_labels.dart';
 import '../../pdf/paper_pdf.dart';
@@ -42,7 +43,7 @@ class PaperTarget {
         return PaperTarget(
           id: id,
           question: n,
-          label: 'عنوان السؤال',
+          label: say('عنوان السؤال', 'Question title'),
           value: question.title,
           multiline: true,
           write: (v) => question.title = v,
@@ -53,7 +54,7 @@ class PaperTarget {
           return PaperTarget(
             id: id,
             question: n,
-            label: 'صيغة السؤال',
+            label: say('صيغة السؤال', 'Instruction'),
             value: branch.prompt,
             branch: branch,
             placeholder: labels.defaultPrompt(branch.type),
@@ -64,7 +65,7 @@ class PaperTarget {
           return PaperTarget(
             id: id,
             question: n,
-            label: 'الكلمات المعطاة',
+            label: say('الكلمات المعطاة', 'Given words'),
             value: branch.givenWords,
             branch: branch,
             write: (v) => branch.givenWords = v,
@@ -76,11 +77,20 @@ class PaperTarget {
               id: id,
               question: n,
               label: switch (branch.type) {
-                BranchType.free => 'نص السؤال',
-                BranchType.poem => 'صدر البيت ${i + 1}',
-                BranchType.matching => 'العمود الأول، ${i + 1}',
-                BranchType.table => 'الصف ${i + 1}، الخانة 1',
-                _ => 'الفقرة ${i + 1}',
+                BranchType.free => say('نص السؤال', 'Question text'),
+                BranchType.poem => say(
+                  'صدر البيت ${i + 1}',
+                  'Line ${i + 1}, first half',
+                ),
+                BranchType.matching => say(
+                  'العمود الأول، ${i + 1}',
+                  'Column A, ${i + 1}',
+                ),
+                BranchType.table => say(
+                  'الصف ${i + 1}، الخانة 1',
+                  'Row ${i + 1}, cell 1',
+                ),
+                _ => say('الفقرة ${i + 1}', 'Item ${i + 1}'),
               },
               value: item.text,
               branch: branch,
@@ -95,10 +105,19 @@ class PaperTarget {
               fieldId: item.id,
               question: n,
               label: switch (branch.type) {
-                BranchType.poem => 'عجز البيت ${i + 1}',
-                BranchType.matching => 'ما يطابق ${i + 1} في العمود الثاني',
-                BranchType.table => 'الصف ${i + 1}، الخانة ${o + 2}',
-                _ => 'الخيار ${labels.letter(o)}',
+                BranchType.poem => say(
+                  'عجز البيت ${i + 1}',
+                  'Line ${i + 1}, second half',
+                ),
+                BranchType.matching => say(
+                  'ما يطابق ${i + 1} في العمود الثاني',
+                  'Match for ${i + 1} in column B',
+                ),
+                BranchType.table => say(
+                  'الصف ${i + 1}، الخانة ${o + 2}',
+                  'Row ${i + 1}, cell ${o + 2}',
+                ),
+                _ => '${say('الخيار', 'Choice')} ${labels.letter(o)}',
               },
               value: o < item.options.length ? item.options[o] : '',
               branch: branch,

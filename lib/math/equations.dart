@@ -130,7 +130,7 @@ final MathPalette _logic = MathPalette('حاسوب ومنطق', [
   ..._keys('∧ ∨ ¬ ⊕ · + = ≠ ≤ ≥ ← →'),
 ]);
 
-final MathPalette _chemistry = MathPalette('كيمياء', [
+final MathPalette _chemistry = MathPalette('رموز كيميائية', [
   const MathKey('→', name: 'سهم التفاعل'),
   const MathKey('⇌', name: 'تفاعل انعكاسي'),
   const MathKey('→^{}', show: 'c:→^{Δ}', name: 'سهم بشرط'),

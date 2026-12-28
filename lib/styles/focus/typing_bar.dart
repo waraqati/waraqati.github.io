@@ -1,6 +1,7 @@
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/ui_lang.dart';
 import '../../app/theme.dart';
 import '../../math/equations.dart';
 import '../../models/exam.dart';
@@ -31,14 +32,14 @@ class _TypingBarState extends State<TypingBar> {
   ];
 
   /// ألوان داكنة تبقى مقروءة عند الطباعة.
-  static const List<(int?, String)> _colors = [
-    (null, 'أسود'),
-    (0xC62828, 'أحمر'),
-    (0x1565C0, 'أزرق'),
-    (0x2E7D32, 'أخضر'),
-    (0xC2410C, 'برتقالي'),
-    (0x6A1B9A, 'بنفسجي'),
-    (0x5F6368, 'رمادي'),
+  static List<(int?, String)> get _colors => [
+    (null, say('أسود', 'Black')),
+    (0xC62828, say('أحمر', 'Red')),
+    (0x1565C0, say('أزرق', 'Blue')),
+    (0x2E7D32, say('أخضر', 'Green')),
+    (0xC2410C, say('برتقالي', 'Orange')),
+    (0x6A1B9A, say('بنفسجي', 'Purple')),
+    (0x5F6368, say('رمادي', 'Gray')),
   ];
 
   _Panel _panel = _Panel.none;
@@ -107,41 +108,45 @@ class _TypingBarState extends State<TypingBar> {
         children: [
           if (found case (final branch, final i))
             _Tool(
-              tip:
-                  '${branch.type.itemName} جديد${branch.type.itemName == 'فقرة' ? 'ة' : ''}',
+              tip: say(
+                '${branch.type.itemName} جديد${branch.type.itemName == 'فقرة' ? 'ة' : ''}',
+                'New ${branch.type.itemName}',
+              ),
               onTap: () => _editor.addItem(branch, afterId: branch.items[i].id),
               child: const Icon(Icons.add),
             ),
           if (found != null && found.$1.type == BranchType.fillBlank)
             _Tool(
-              tip: 'إضافة فراغ',
+              tip: say('إضافة فراغ', 'Add a blank'),
               onTap: _insertBlank,
-              child: const _ToolText('فراغ', size: 14),
+              child: _ToolText(say('فراغ', 'Blank'), size: 14),
             ),
           if (_editor.paper.subject.usesMath || equationNear(_editor) != null)
             _Tool(
               tip: equationNear(_editor) == null
-                  ? 'إدراج معادلة'
-                  : 'تعديل المعادلة',
+                  ? say('إدراج معادلة', 'Insert equation')
+                  : say('تعديل المعادلة', 'Edit equation'),
               selected: equationNear(_editor) != null,
               onTap: () => insertEquation(context, _editor),
               child: const _ToolText('√x', ltr: true),
             ),
           if (_editor.paper.subject.usesQuran || verseNear(_editor) != null)
             _Tool(
-              tip: verseNear(_editor) == null ? 'إدراج آية' : 'تعديل الآية',
+              tip: verseNear(_editor) == null
+                  ? say('إدراج آية', 'Insert verse')
+                  : say('تعديل الآية', 'Edit verse'),
               selected: verseNear(_editor) != null,
               onTap: () => insertVerse(context, _editor),
-              child: const _ToolText('﴿آية﴾', size: 14),
+              child: _ToolText(say('﴿آية﴾', 'Verse'), size: 14),
             ),
           _Tool(
-            tip: 'الخط والحجم واللون',
+            tip: say('الخط والحجم واللون', 'Font, size and colour'),
             selected: _panel == _Panel.format,
             onTap: () => _toggle(_Panel.format),
-            child: const _ToolText('الخط', size: 14),
+            child: _ToolText(say('الخط', 'Font'), size: 14),
           ),
           _Tool(
-            tip: 'غامق',
+            tip: say('غامق', 'Bold'),
             selected: bold,
             onTap: any
                 ? () => _editor.formatActive((s) => s.withBold(!bold))
@@ -149,7 +154,7 @@ class _TypingBarState extends State<TypingBar> {
             child: const _ToolText('B', weight: FontWeight.w700),
           ),
           _Tool(
-            tip: 'خط تحته',
+            tip: say('خط تحته', 'Underline'),
             selected: under,
             onTap: any
                 ? () => _editor.formatActive((s) => s.withUnderline(!under))
@@ -158,13 +163,13 @@ class _TypingBarState extends State<TypingBar> {
           ),
           if (found != null)
             _Tool(
-              tip: 'أدوات الفقرة',
+              tip: say('أدوات الفقرة', 'Item tools'),
               selected: _panel == _Panel.more,
               onTap: () => _toggle(_Panel.more),
               child: const Icon(Icons.more_horiz),
             ),
           _Tool(
-            tip: 'إنهاء الكتابة',
+            tip: say('إنهاء الكتابة', 'Hide keyboard'),
             onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
             child: const Icon(Icons.keyboard_hide_outlined),
           ),
@@ -198,8 +203,10 @@ class _TypingBarState extends State<TypingBar> {
         children: [
           Text(
             any
-                ? (_hasSelection ? 'النص المحدد' : 'نص الحقل كله')
-                : 'اكتب نصاً أولاً ثم نسّقه',
+                ? (_hasSelection
+                      ? say('النص المحدد', 'Selected text')
+                      : say('نص الحقل كله', 'Whole field'))
+                : say('اكتب نصاً أولاً ثم نسّقه', 'Type some text first'),
             style: const TextStyle(fontSize: 13, color: Color(0xFFC9C5D8)),
           ),
           const SizedBox(height: 4),
@@ -210,7 +217,7 @@ class _TypingBarState extends State<TypingBar> {
               children: [
                 for (final font in PrintFont.values)
                   _Tool(
-                    tip: 'خط ${font.label}',
+                    tip: '${say('خط', 'Font')} ${font.label}',
                     flexible: false,
                     width: 80,
                     selected:
@@ -225,7 +232,7 @@ class _TypingBarState extends State<TypingBar> {
                       font.label,
                       style: TextStyle(
                         fontFamily: PrintFonts.family(font),
-                        fontFamilyFallback: PrintFonts.fallback,
+                        fontFamilyFallback: PrintFonts.fallbackOf(font),
                         fontSize: 18,
                       ),
                     ),
@@ -236,7 +243,7 @@ class _TypingBarState extends State<TypingBar> {
           Row(
             children: [
               _Tool(
-                tip: 'تصغير النص',
+                tip: say('تصغير النص', 'Smaller'),
                 flexible: false,
                 onTap: any && size > minTextSize
                     ? () => setSize(size - 1)
@@ -252,7 +259,7 @@ class _TypingBarState extends State<TypingBar> {
                     children: [
                       for (final value in sizes)
                         _Tool(
-                          tip: 'حجم ${formatNumber(value)}',
+                          tip: '${say('حجم', 'Size')} ${formatNumber(value)}',
                           flexible: false,
                           selected: any && sameSize && size == value,
                           onTap: any ? () => setSize(value) : null,
@@ -263,7 +270,7 @@ class _TypingBarState extends State<TypingBar> {
                 ),
               ),
               _Tool(
-                tip: 'تكبير النص',
+                tip: say('تكبير النص', 'Larger'),
                 flexible: false,
                 onTap: any && size < maxTextSize
                     ? () => setSize(size + 1)
@@ -308,67 +315,86 @@ class _TypingBarState extends State<TypingBar> {
     if (found == null) return const SizedBox(width: double.infinity);
     final (branch, i) = found;
     final id = branch.items[i].id;
-    Widget action(IconData icon, String label, VoidCallback? onTap) => Expanded(
-      child: TextButton(
-        style: TextButton.styleFrom(
-          foregroundColor: Colors.white,
-          disabledForegroundColor: Colors.white38,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-        ),
-        onPressed: onTap,
-        child: Column(
-          children: [
-            Icon(icon),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13),
+    Expanded action(IconData icon, String label, VoidCallback? onTap) =>
+        Expanded(
+          child: TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.white,
+              disabledForegroundColor: Colors.white38,
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
             ),
-          ],
-        ),
+            onPressed: onTap,
+            child: Column(
+              children: [
+                Icon(icon),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+        );
+    final actions = [
+      action(
+        Icons.arrow_upward,
+        say('نقل لأعلى', 'Move up'),
+        i > 0 ? () => _editor.moveItem(id, -1) : null,
       ),
-    );
+      action(
+        Icons.arrow_downward,
+        say('نقل لأسفل', 'Move down'),
+        i < branch.items.length - 1 ? () => _editor.moveItem(id, 1) : null,
+      ),
+      if (!_editor.paper.subject.usesMath)
+        action(
+          Icons.functions,
+          say('معادلة', 'Equation'),
+          () => insertEquation(context, _editor),
+        ),
+      if (!_editor.paper.subject.usesQuran)
+        action(
+          Icons.menu_book_outlined,
+          say('آية', 'Verse'),
+          () => insertVerse(context, _editor),
+        ),
+      if (branch.type.allowsImage)
+        action(
+          Icons.image_outlined,
+          say('صورة', 'Image'),
+          () => branch.items[i].image == null
+              ? addImage(context, _editor, itemId: id)
+              : showImageSheet(context, _editor, id),
+        ),
+      if (branch.type.allowsImage && branch.items[i].image == null)
+        action(
+          Icons.category_outlined,
+          say('شكل', 'Shape'),
+          () => addShape(context, _editor, itemId: id),
+        ),
+      action(
+        Icons.delete_outline,
+        say(
+          branch.type.itemName == 'فقرة'
+              ? say('حذف الفقرة', 'Delete item')
+              : 'حذف ال${branch.type.itemName}',
+          'Delete ${branch.type.itemName}',
+        ),
+        () => _editor.deleteItem(id),
+      ),
+    ];
+    // أكثر من خمسة أزرار تضيق في صف واحد.
+    final half = actions.length > 5
+        ? (actions.length + 1) ~/ 2
+        : actions.length;
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          action(
-            Icons.arrow_upward,
-            'نقل لأعلى',
-            i > 0 ? () => _editor.moveItem(id, -1) : null,
-          ),
-          action(
-            Icons.arrow_downward,
-            'نقل لأسفل',
-            i < branch.items.length - 1 ? () => _editor.moveItem(id, 1) : null,
-          ),
-          if (!_editor.paper.subject.usesMath)
-            action(
-              Icons.functions,
-              'معادلة',
-              () => insertEquation(context, _editor),
-            ),
-          if (!_editor.paper.subject.usesQuran)
-            action(
-              Icons.menu_book_outlined,
-              'آية',
-              () => insertVerse(context, _editor),
-            ),
-          if (branch.type.allowsImage)
-            action(
-              Icons.image_outlined,
-              'صورة',
-              () => branch.items[i].image == null
-                  ? addImage(context, _editor, itemId: id)
-                  : showImageSheet(context, _editor, id),
-            ),
-          action(
-            Icons.delete_outline,
-            branch.type.itemName == 'فقرة'
-                ? 'حذف الفقرة'
-                : 'حذف ال${branch.type.itemName}',
-            () => _editor.deleteItem(id),
-          ),
+          Row(children: actions.sublist(0, half)),
+          if (half < actions.length) Row(children: actions.sublist(half)),
         ],
       ),
     );
