@@ -27,7 +27,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== self.location.origin ||
       request.headers.has('range')) return;
   if (url.pathname.endsWith('/version.json') ||
-      url.pathname.endsWith('/sw.js')) return;
+      url.pathname.endsWith('/sw.js') ||
+      // ملف التطبيق ينزل من الشبكة، ولا يُحفظ مكان الصفحة الرئيسية.
+      url.pathname.endsWith('.apk')) return;
   event.respondWith(HASHED.test(url.pathname) ? saved(event) : fresh(event));
 });
 

@@ -12,7 +12,9 @@ import '../widgets/notify.dart';
 import '../state/cloud.dart';
 import '../state/owner.dart';
 import '../state/subscriber.dart';
+import '../state/android_app.dart';
 import 'about_screen.dart';
+import 'android_sheet.dart';
 import 'appearance_screen.dart';
 import 'cloud_sheet.dart';
 import 'email_sheet.dart';
@@ -156,6 +158,19 @@ class SettingsScreen extends StatelessWidget {
                       onTap: () => showSupportSheet(context),
                     ),
                     const Divider(),
+                    if (AndroidApp.offered) ...[
+                      ListTile(
+                        minTileHeight: 64,
+                        leading: Icon(Icons.android, color: AppColors.primary),
+                        title: const Text('تنزيل تطبيق أندرويد'),
+                        subtitle: Text(
+                          'مرة واحدة، ثم يتحدث وحده',
+                          style: TextStyle(color: AppColors.muted),
+                        ),
+                        onTap: () => showAndroidSheet(context),
+                      ),
+                      const Divider(),
+                    ],
                     ListTile(
                       minTileHeight: 64,
                       leading: Icon(

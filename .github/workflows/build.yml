@@ -55,11 +55,12 @@ jobs:
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
 
-  # ملف APK لا يُبنى إلا عند الطلب: تشغيل يدوي، أو [apk] في رسالة الحفظ.
+  # التطبيق المربوط بالموقع (shell). يُبنى عند الطلب فقط: تشغيل يدوي، أو [apk]
+  # في رسالة الحفظ. بعد تغييره يُنسخ الناتج إلى web/waraqati.apk.
   android:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk]')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
@@ -69,53 +70,42 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-      - run: flutter pub get
-      - run: bash tool/ci_env.sh
       - name: Signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::warning::No signing key: this APK cannot update an installed one"
-            exit 0
+          # بتوقيع آخر لا يُثبَّت فوق النسخة الموجودة، ويظهر شريط العنوان.
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Add the KEYSTORE_BASE64 and KEYSTORE_PASSWORD secrets"
+            exit 1
           fi
-          echo "$KEYSTORE_BASE64" | base64 -d > android/app/release.jks
+          echo "$KEYSTORE_BASE64" | base64 -d > shell/app/release.jks
           printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=waraqati\nstoreFile=release.jks\n' \
-            "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > android/key.properties
+            "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > shell/key.properties
       - name: Build APK
-        env:
-          GRADLE_OPTS: -Dorg.gradle.workers.max=2
+        working-directory: shell
         run: |
           # خادم Maven يرد أحياناً 429. ما نزل يبقى مخزّناً، فكل محاولة تكمل ما قبلها.
           set -o pipefail
-          for attempt in 1 2 3 4 5 6 7 8; do
-            if flutter build apk --release \
-              --build-name "$APP_VERSION" --build-number "$GITHUB_RUN_NUMBER" \
-              --dart-define=APP_VERSION="$APP_VERSION" \
-              --dart-define=APP_URL="$APP_URL" 2>&1 | tee build.log; then
+          for attempt in 1 2 3 4 5 6; do
+            if bash ./gradlew --no-daemon assembleRelease 2>&1 | tee build.log; then
               exit 0
             fi
-            # خطأ في الكود لا تصلحه إعادة المحاولة.
             grep -qE "429|Could not (GET|HEAD|resolve)|timed out|Connection reset" build.log || exit 1
-            echo "::notice::network error, attempt $attempt"
             sleep $((attempt * 20))
           done
           exit 1
-
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk waraqati.apk
-          if gh release view "v$APP_VERSION" >/dev/null 2>&1; then
-            gh release upload "v$APP_VERSION" waraqati.apk --clobber
+          version="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' shell/app/build.gradle.kts)"
+          cp shell/app/build/outputs/apk/release/app-release.apk waraqati.apk
+          if gh release view "v$version" >/dev/null 2>&1; then
+            gh release upload "v$version" waraqati.apk --clobber
           else
-            gh release create "v$APP_VERSION" waraqati.apk \
-              --target "$GITHUB_SHA" --title "ورقتي $APP_VERSION" --generate-notes
+            gh release create "v$version" waraqati.apk \
+              --target "$GITHUB_SHA" --title "ورقتي $version" \
+              --notes "يُثبَّت مرة واحدة، وكل تحديث للموقع يصل إليه وحده."
           fi

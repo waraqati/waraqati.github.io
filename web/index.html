@@ -46,6 +46,18 @@
     <span id="load-note">جارٍ فتح ورقتي…</span>
     <button id="load-again" type="button" hidden>حاول مرة ثانية</button>
   </div>
+  <script>
+    // هل فُتح الموقع من تطبيق أندرويد؟ عندها لا نعرض تنزيله.
+    window.waraqatiInside = (function () {
+      var mark = 'waraqati.inside';
+      var inside = document.referrer.indexOf('android-app://com.waraqati.exams') === 0;
+      try {
+        if (inside) sessionStorage.setItem(mark, '1');
+        else inside = sessionStorage.getItem(mark) === '1';
+      } catch (e) {}
+      return inside;
+    })();
+  </script>
   <!-- عارض PDF من ملفات الموقع نفسه، بلا خادم خارجي -->
   <script>window.dartPdfJsBaseUrl = new URL("pdfjs/", document.baseURI).href;</script>
   <script>
